@@ -4823,6 +4823,7 @@ if __name__ == "__main__":
     tags: ["Stillmotion"], voiceTag: "Irodori TTS",
   },
   shareAppUrl: "https://bighipadventure.github.io/prompt-reel-images/",
+  shareImport: { kinds: ["stillframe"], fileName: "stillframe.png", mime: "image/png" },
   maxRunCount: 8,
   // このアプリで再生する動画・音声の、最初の音量バーの位置（0〜1）。あとで変えた音量はそのまま
   initialVolume: 0.5,
@@ -5539,6 +5540,8 @@ Tips for better results:
     sharePopupBlocked: "新しいタブを開けませんでした。ブラウザのポップアップのブロックを解除してから、もう一度押してください。",
     shareFailed: "Prompt Reel に渡せませんでした: ",
     shareOpening: "Prompt Reel を開いています…",
+    importReceived: "Stillframe から画像を受け取りました。「画像から動画」に入れてあるので、そのまま「最初から実行」を押せば動画を作れます。",
+    importMissing: "Stillframe から受け取る画像が見つかりませんでした。もう一度 Stillframe の「Stillmotion で動画に」を押してください。",
     jobRestored: "動画 #{n} を作ったときのプロンプトと設定に戻しました。",
     llmRetry: "文章AI{reason}。ComfyUI のGPUメモリを空けて、もう一度頼んでいます（{n}/{max} 回目）…",
     llmRetryLength: "文章AIが考えている途中で出力の上限に達して、答えが空でした。上限を {tokens} トークンに広げて頼み直しています…",
@@ -16782,6 +16785,60 @@ class SettingsView {
   }
 }
 
+// ===== IMPORT FROM OTHER APPS =====
+class ShareImport {
+  constructor(main) {
+    this.main = main;
+  }
+
+  takeParams() {
+    const params = new URLSearchParams(location.search);
+    const kind = params.get("import");
+    if (!USER_SETTINGS.shareImport.kinds.includes(kind)) return null;
+    const key = params.get("key") || "";
+    params.delete("import");
+    params.delete("key");
+    history.replaceState(null, "", location.pathname + (params.toString() ? `?${params}` : "") + location.hash);
+    return { kind, key };
+  }
+
+  async take(key) {
+    const cfg = USER_SETTINGS.shareHandoff;
+    const db = await this.main.handoffDb();
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(cfg.store, "readwrite");
+        const store = tx.objectStore(cfg.store);
+        const req = store.get(key);
+        req.onsuccess = () => { if (req.result) store.delete(key); };
+        tx.oncomplete = () => resolve(req.result || null);
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  async run() {
+    const req = this.takeParams();
+    if (!req) return false;
+    const cfg = USER_SETTINGS.shareImport;
+    const m = USER_SETTINGS.messages;
+    let record = null;
+    try { record = req.key ? await this.take(req.key) : null; } catch (err) { console.error(err); }
+    const image = record?.images?.[0] || (record?.blob ? { blob: record.blob, name: record.name, mime: record.mime } : null);
+    if (!image?.blob) {
+      this.main.status(m.importMissing, true);
+      return false;
+    }
+    if (this.main.store.uiFlow !== "image") this.main.setFlow("image");
+    const before = this.main.file;
+    await this.main.loadImage(new File([image.blob], image.name || cfg.fileName, { type: image.mime || image.blob.type || cfg.mime }));
+    if (this.main.file && this.main.file !== before) this.main.status(m.importReceived);
+    return true;
+  }
+}
+
 // ===== APP =====
 class App {
   constructor() {
@@ -16824,6 +16881,8 @@ class App {
       this.store.save();
       this.settings.open("guide");
     }
+    this.shareImport = new ShareImport(this.main);
+    this.importDone = this.shareImport.run();
   }
 
   onSettingsChanged() {
