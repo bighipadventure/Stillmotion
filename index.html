@@ -801,6 +801,14 @@ label.field .busy-wrap > textarea, .busy-wrap > textarea { margin-top: 0; }
 .screen video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
 .screen .empty { color: var(--film-ink); font-size: 12px; padding: 16px; text-align: center; }
 /* 生成中・エラーの動画を選んだとき: 元の画像を薄く出し、その上に状態を表示する */
+/* 透過アニメーション WebP（背景切り抜き）は、チェッカー柄・白・黒の上に重ねて確かめる */
+.screen #screen-anim { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.screen.anim-checker #screen-anim { background: repeating-conic-gradient(#c8c8c8 0% 25%, #fff 0% 50%) 50% / 20px 20px; }
+.screen.anim-white #screen-anim { background: #fff; }
+.screen.anim-black #screen-anim { background: #000; }
+.anim-bg { display: inline-flex; align-items: center; gap: 6px; }
+.cutout-settings:not([hidden]) { display: grid; gap: 6px; margin-top: 6px; }
+.cutout-settings .prop { grid-template-columns: 104px minmax(0, 1fr); }
 .screen #screen-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: .35; }
 .screen.is-still .empty { position: relative; z-index: 1; padding: 8px 14px; border-radius: var(--radius-s); background: rgba(0, 0, 0, .6); color: #fff; font-size: 13px; }
 
@@ -1228,6 +1236,18 @@ dialog#settings::backdrop { background: var(--backdrop); }
               <div class="prop"><span class="prop-label" id="loop-label">自然なループ</span><div class="seg" id="loop-choice" role="group" aria-labelledby="loop-label"></div></div>
               <p class="note" id="loop-info"></p>
               <p class="note" id="loop-status" aria-live="polite"></p>
+              <div id="cutout-box" hidden>
+                <div class="prop"><span class="prop-label" id="cutout-label">背景切り抜き</span><div class="seg" id="cutout-choice" role="group" aria-labelledby="cutout-label"></div></div>
+                <p class="note" id="cutout-info"></p>
+                <div class="cutout-settings" id="cutout-settings" hidden>
+                  <label class="prop"><span class="prop-label">キー色</span><select id="cutout-screen"></select></label>
+                  <label class="prop"><span class="prop-label">抜く色の近さ <output id="cutout-tolerance-out"></output></span><input type="range" id="cutout-tolerance" min="0" max="1" step="0.01"></label>
+                  <label class="prop"><span class="prop-label">色かぶり除去 <output id="cutout-despill-out"></output></span><input type="range" id="cutout-despill" min="0" max="1" step="0.01"></label>
+                  <label class="prop"><span class="prop-label">WebP</span><select id="cutout-lossless"></select></label>
+                  <label class="prop" id="cutout-quality-field"><span class="prop-label">品質 <output id="cutout-quality-out"></output></span><input type="range" id="cutout-quality" min="1" max="100" step="1"></label>
+                  <p class="note" id="cutout-note"></p>
+                </div>
+              </div>
               <div class="loop-audio" id="loop-audio-box" hidden>
                 <span class="prop-label" id="loop-audio-label"></span>
                 <div class="dropzone small" id="loop-audio-drop">
@@ -1317,6 +1337,20 @@ dialog#settings::backdrop { background: var(--backdrop); }
         <p id="run-status" role="status"></p>
         <button class="primary status-share" id="post-share" disabled title="下の一覧で選んでいる動画と生成情報を、Prompt Reel の投稿画面に渡します">Prompt Reel に投稿</button>
       </div>
+      <div class="help-box" id="precheck-help" role="alert" hidden>
+        <div class="help-head">
+          <strong id="precheck-title"></strong>
+          <button class="quiet" id="precheck-close" aria-label="案内を閉じる">閉じる</button>
+        </div>
+        <p id="precheck-lead"></p>
+        <ul class="help-items" id="precheck-items"></ul>
+        <ol class="help-steps" id="precheck-steps"></ol>
+        <div class="row">
+          <button class="primary" id="precheck-recheck"></button>
+          <button id="precheck-copy"></button>
+          <a class="btn" id="precheck-open" target="_blank" rel="noopener"></a>
+        </div>
+      </div>
       <div class="help-box" id="comfy-help" role="alert" hidden>
         <div class="help-head">
           <strong>ComfyUI でデータが足りていない可能性があります</strong>
@@ -1404,8 +1438,10 @@ dialog#settings::backdrop { background: var(--backdrop); }
           <p class="empty" id="screen-empty">上のパネルを押すと、ここで確認できます。</p>
           <img id="screen-still" alt="" hidden>
           <video id="video" controls loop playsinline preload="metadata" hidden></video>
+          <img id="screen-anim" alt="透過アニメーション WebP のプレビュー" hidden>
         </div>
         <div class="preview-actions">
+          <span class="anim-bg" id="anim-bg-box" hidden><span class="prop-label" id="anim-bg-label">背景</span><span class="seg" id="anim-bg" role="group" aria-labelledby="anim-bg-label"></span></span>
           <button id="dl-video" disabled>動画を保存</button>
           <button id="dl-gif" disabled>GIFで保存</button>
           <button id="dl-prompt" disabled>プロンプトを保存</button>
@@ -4814,6 +4850,84 @@ if __name__ == "__main__":
       big: "Loop motion level: large and energetic. A big, athletic cyclic action at full amplitude with strong momentum, shown completely on every cycle: jumps where the feet clearly leave the ground and the knees bend deeply on landing, deep full squats, full push-ups with the chest nearly touching the floor, a complete fast spin of the whole body, a child bounced high into the air on a parent's knees like on a trampoline, a rider's whole body jolting hard up and down over rough bumpy ground. Deep anticipation, explosive action, a clear peak, a hard impact and its absorption, then back to the starting pose; hair, clothing and soft body parts swing widely, fly up and bounce on impact, and the surroundings react strongly (dust, creaking, splashes). Never reduce the amplitude.",
     },
   },
+  // ===== 背景切り抜き（自然なループの動画の背景をクロマキーで抜いて、透過アニメーション WebP にする） =====
+  cutout: {
+    label: "背景切り抜き",
+    choices: [["off", "しない"], ["on", "する"]],
+    defaultChoice: "off",
+    info: {
+      off: "「する」にすると、単色背景の画像から、背景を抜いた透過アニメーション WebP（ノベルゲームの動く立ち絵向け）を作ります。",
+      on: "単色背景（ベタ塗り）の画像から動画を作り、背景をクロマキー（VNCCSChromaKey）で抜いて、透過アニメーション WebP で書き出します。画像の背景は、影・グラデーション・小物のない単色にしてください。ワークフローは自然なループのものの最後を差し替えた「{name}」を使います。",
+    },
+    videoId: "h3cutout",
+    workflowName: "MiniMax H3 Loop 背景切り抜き（Turbo）",
+    // 同梱の stillmotion_chroma_cutout_workflow.json そのまま（ノード構成は組み替えない）
+    workflow: {
+      "1": {"inputs": {"unet_name": "minimax_h3_ref2va_pruned_int8_convrot.safetensors", "weight_dtype": "default"}, "class_type": "UNETLoader", "_meta": {"title": "拡散モデルを読み込む"}},
+      "2": {"inputs": {"lora_name": "minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", "strength_model": 1, "model": ["1", 0]}, "class_type": "LoraLoaderModelOnly", "_meta": {"title": "Turbo LoRA"}},
+      "3": {"inputs": {"pad_clips": 1, "views": 2, "model": ["2", 0]}, "class_type": "MiniMaxH3Loop", "_meta": {"title": "MiniMax H3 Loop"}},
+      "4": {"inputs": {"clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "type": "minimax", "device": "default"}, "class_type": "CLIPLoader", "_meta": {"title": "CLIPを読み込む"}},
+      "5": {"inputs": {"vae_name": "minimax_h3_video_vae_fp16.safetensors"}, "class_type": "VAELoader", "_meta": {"title": "Video VAE"}},
+      "6": {"inputs": {"vae_name": "minimax_h3_audio_vae_fp32.safetensors"}, "class_type": "VAELoader", "_meta": {"title": "Audio VAE"}},
+      "7": {"inputs": {"image": ""}, "class_type": "LoadImage", "_meta": {"title": "Reference image (<Picture 1>)"}},
+      "9": {"inputs": {"prompt": "", "width": ["16", 0], "height": ["16", 1], "length": 107, "ref_image_size": "match", "clip": ["4", 0], "vae": ["5", 0], "audio_vae": ["6", 0], "ref_images.ref_image_0": ["7", 0]}, "class_type": "MiniMaxH3ReferenceToVideo", "_meta": {"title": "MiniMax H3 リファレンスから動画へ"}},
+      "10": {"inputs": {"noise_seed": 42}, "class_type": "RandomNoise", "_meta": {"title": "ランダムノイズ"}},
+      "11": {"inputs": {"sampler_name": "res_multistep"}, "class_type": "KSamplerSelect", "_meta": {"title": "Kサンプラー選択"}},
+      "12": {"inputs": {"scheduler": "simple", "steps": 8, "denoise": 1, "model": ["3", 0]}, "class_type": "BasicScheduler", "_meta": {"title": "基本スケジューラー"}},
+      "13": {"inputs": {"model": ["3", 0], "conditioning": ["9", 0]}, "class_type": "BasicGuider", "_meta": {"title": "基本ガイダー"}},
+      "14": {"inputs": {"noise": ["10", 0], "guider": ["13", 0], "sampler": ["11", 0], "sigmas": ["12", 0], "latent_image": ["9", 1]}, "class_type": "SamplerCustomAdvanced", "_meta": {"title": "カスタムサンプラー（高度）"}},
+      "15": {"inputs": {"pad_clips": 1, "samples": ["14", 0], "vae": ["5", 0], "audio_vae": ["6", 0]}, "class_type": "MiniMaxH3LoopDecode", "_meta": {"title": "MiniMax H3 Loop Decode"}},
+      "16": {"inputs": {"aspect_ratio": "1:1 (Square)", "megapixels": 0.4, "multiple": 32}, "class_type": "ResolutionSelector", "_meta": {"title": "解像度セレクター"}},
+      "23": {"inputs": {"method": "FILM", "multiplier": 2, "fps": 24, "images": ["15", 0]}, "class_type": "LoopInterpolate", "_meta": {"title": "Loop Interpolate"}},
+      "24": {"inputs": {"image": ["23", 0], "tolerance": 0.15, "softness": 0.12, "despill_strength": 0.65, "edge_width": 3, "matte_cleanup": 0.1, "foreground_recover": 0.35, "edge_decontaminate": 0.75, "edge_choke": 0.08, "matte_method": "screen_matte", "screen_mode": "auto", "output_mode": "straight_rgba", "use_sam3_recovery_mask": false}, "class_type": "VNCCSChromaKey", "_meta": {"title": "クロマキー（背景切り抜き）"}},
+      "25": {"inputs": {"images": ["24", 0], "filename_prefix": "video/MiniMaxH3_ChromaCutout", "fps": 48, "lossless": true, "quality": 90, "method": "default"}, "class_type": "SaveAnimatedWEBP", "_meta": {"title": "アニメーションWebPで保存"}},
+    },
+    keyNode: "VNCCSChromaKey",
+    saveNode: "SaveAnimatedWEBP",
+    interpNode: "LoopInterpolate",
+    defaults: { screen_mode: "auto", tolerance: 0.15, despill_strength: 0.65, lossless: true, quality: 90 },
+    screenModes: { auto: "自動（画像の縁から判定）", green: "緑", blue: "青", red: "赤" },
+    losslessChoices: [["1", "可逆（劣化なし・大きい）"], ["0", "非可逆（小さい）"]],
+    fpsNote: "WebP の fps は補間後の fps（{fps} fps × 補間 {mul} 倍 ＝ {out} fps）に合わせて自動で入れます。",
+    noScreenMode: "導入済みの VNCCSChromaKey にはキー色（screen_mode）の項目がないため、キー色は自動判定になります。",
+    packs: { vnccs: { name: "VNCCS - Visual Novel Character Creation Suite", url: "https://github.com/AHEKOT/ComfyUI_VNCCS" } },
+    nodes: [
+      { classType: "VNCCSChromaKey", pack: "vnccs" },
+      { classType: "SaveAnimatedWEBP", pack: "core" },
+    ],
+    guideStep: { text: "VNCCS を入れます。「Manager」→「Custom Nodes Manager」で「VNCCS」を検索し、「ComfyUI_VNCCS（Visual Novel Character Creation Suite）」を「Install」します（背景を抜く VNCCSChromaKey ノードに使います）。", pack: "vnccs" },
+    missingKey: "背景切り抜きに使う VNCCSChromaKey ノードが ComfyUI にありません。ComfyUI Manager の「Custom Nodes Manager」で「VNCCS」（Visual Novel Character Creation Suite）を検索してインストールし、ComfyUI を再起動してから、もう一度実行してください。",
+    noNodes: "背景切り抜きのワークフローに VNCCSChromaKey か SaveAnimatedWEBP のノードがありません。「詳しい設定」で「ワークフローの値に戻す」を押して元に戻してください。",
+    promptRule: "Background cutout (chroma key): <Picture 1> shows the subject on a flat single-color background that is keyed out after generation. Keep that exact background color flat, clean and uniform in every frame until the very end. Never add anything new to the background: no objects, props, scenery, particles, shadows, reflections, light changes, gradients or vignettes. Keep the whole subject inside the frame. Keep the camera locked off: no pan, no zoom and no traveling shot (this overrides the travel exception above).",
+    storyNote: "背景は単色のまま最後まで変えず、背景に新しい物・影・グラデーションを出さない。カメラは固定（移動しながらの撮影もしない）。",
+    bgChoices: [["checker", "チェッカー"], ["white", "白"], ["black", "黒"]],
+    saveLabel: "WebPを保存",
+  },
+  // ===== 生成前の確認（ワークフローに必要なノード・モデルが ComfyUI にあるか、文章AIを動かす前に確かめる） =====
+  precheck: {
+    modelFile: /\.(safetensors|sft|ckpt|pt|pth|bin|gguf|onnx)$/i,
+    // 入力の名前から、入れる場所（ComfyUI/models の中のフォルダ）を決める（optionFolders にないもの）
+    folderRules: [[/lora/i, "loras"], [/vae/i, "vae"], [/clip|text_?enc|t5|umt5|llm/i, "text_encoders"], [/unet|diffusion|transformer/i, "diffusion_models"],
+      [/ckpt|checkpoint/i, "checkpoints"], [/upscale/i, "upscale_models"], [/control/i, "controlnet"]],
+    title: "生成を止めました: ComfyUI に足りないものがあります",
+    lead: "ワークフロー「{name}」に必要な次のものが、ComfyUI（{url}）に見つかりませんでした。ダウンロードして各フォルダに入れ、ComfyUI を再起動してから、もう一度実行してください。",
+    missingNode: "ノード「{name}」{pack}",
+    missingModel: "モデル「{file}」→ 入れる場所: ComfyUI/models/{folder}",
+    unknownFolder: "（ノード「{title}」の入力「{key}」が使うフォルダ）",
+    steps: {
+      nodes: "ノードを入れます。カスタムノードは ComfyUI の「Manager」→「Install Missing Custom Nodes」でインストールします（リンクがあるものは「Install via Git URL」に URL を貼っても入れられます。手動で入れるときは ComfyUI/custom_nodes に置きます）。Manager に出てこないノードは ComfyUI 本体の標準ノードなので、ComfyUI を最新に更新します。",
+      models: "モデルファイルをダウンロードして、ComfyUI/models の中の、上に書いたフォルダ（diffusion_models・loras・vae・text_encoders など）に入れます。Stability Matrix を使っている場合は、Data/Models の中の同じ種類のフォルダに入れます。",
+      restart: "ComfyUI を再起動してから、下の「もう一度確かめる」か、もう一度実行を押します。",
+    },
+    recheck: "もう一度確かめる",
+    copy: "一覧をコピー",
+    copied: "足りないものの一覧をコピーしました。",
+    open: "ComfyUI を開く ↗",
+    checking: "ComfyUI に必要なノードとモデルがあるか確かめています…",
+    ready: "準備OK: このワークフローに必要なノードとモデルが ComfyUI に見つかりました。",
+    stopped: "ComfyUI に足りないノードやモデルがあるため、生成を始める前に止めました。表示した案内に従って入れてから、もう一度実行してください。",
+    unreachable: "ComfyUI（{url}）に接続できないため、生成を始めませんでした。ComfyUI を起動してから、もう一度実行してください。",
+  },
   customModelValue: "__custom__",
   metadataFormat: "stillmotion-metadata",
   metadataVersion: 1,
@@ -7026,8 +7140,8 @@ class LoopVideo {
     return (cfg.lengths[1] - cfg.lengths[0]) / cfg.fps;
   }
 
-  static spec() {
-    const cfg = USER_SETTINGS.loop;
+  static spec(cutout = false) {
+    const cfg = cutout ? USER_SETTINGS.cutout : USER_SETTINGS.loop;
     return { id: cfg.videoId, name: cfg.workflowName, workflowName: cfg.workflowName, workflow: cfg.workflow, styleId: "h3" };
   }
 
@@ -7071,16 +7185,143 @@ class LoopVideo {
     return list.some((name) => String(name).split(/[\\/]/).pop() === file);
   }
 
-  static async check(comfy, wf) {
-    const cfg = USER_SETTINGS.loop;
+  static async check(comfy, wf, cutout = false) {
+    const nodes = [...USER_SETTINGS.loop.nodes, ...(cutout ? USER_SETTINGS.cutout.nodes : [])];
     const models = LoopVideo.requiredModels(wf);
     try { await comfy.stats(); } catch { return { status: "unreachable", missingNodes: [], missingModels: [] }; }
-    const found = await Promise.all(cfg.nodes.map((n) => LoopVideo.hasNode(comfy.base, n.classType)));
-    const missingNodes = cfg.nodes.filter((n, i) => found[i] === false);
+    const found = await Promise.all(nodes.map((n) => LoopVideo.hasNode(comfy.base, n.classType)));
+    const missingNodes = nodes.filter((n, i) => found[i] === false);
     const folders = [...new Set(models.map((m) => m.folder))];
     const lists = Object.fromEntries(await Promise.all(folders.map(async (f) => [f, await LoopVideo.folderList(comfy.base, f)])));
     const missingModels = models.filter((m) => lists[m.folder] && !LoopVideo.hasFile(lists[m.folder], m.file));
     return { status: missingNodes.length || missingModels.length ? "missing" : "ready", missingNodes, missingModels, models };
+  }
+}
+
+// ===== 背景切り抜き =====
+class CutoutVideo {
+  static findNode(wf, classType) {
+    return Object.keys(wf).find((id) => wf[id]?.class_type === classType) || null;
+  }
+
+  // 補間後の fps（LoopInterpolate の fps × multiplier）。わからなければ null
+  static outputFps(wf) {
+    const n = wf[CutoutVideo.findNode(wf, USER_SETTINGS.cutout.interpNode)]?.inputs;
+    const fps = Number(n?.fps), mul = Number(n?.multiplier);
+    return fps > 0 && mul > 0 ? { fps, mul, out: fps * mul } : null;
+  }
+
+  // 導入済みの VNCCSChromaKey の入力に合わせる（ないものは外し、足りない必須の値は既定値、選べない値は既定値にする）
+  static fitInputs(inputs, info) {
+    const specs = { ...(info.required || {}), ...(info.optional || {}) };
+    for (const key of Object.keys(inputs)) if (!(key in specs)) delete inputs[key];
+    for (const [key, spec] of Object.entries(info.required || {})) {
+      if (key in inputs) continue;
+      const def = Array.isArray(spec) ? (spec[1]?.default ?? ComfyClient.comboOptions(spec)?.[0]) : undefined;
+      if (def !== undefined) inputs[key] = def;
+    }
+    for (const [key, value] of Object.entries(inputs)) {
+      const options = ComfyClient.comboOptions(specs[key]);
+      if (options && !WorkflowParams.isLink(value) && !options.includes(value)) inputs[key] = specs[key][1]?.default ?? options[0];
+    }
+  }
+
+  // モードの設定（キー色・tolerance・スピル除去・WebP の可逆/品質）と fps をワークフローに書き込む
+  static async apply(comfy, wf, s) {
+    const cfg = USER_SETTINGS.cutout;
+    const keyId = CutoutVideo.findNode(wf, cfg.keyNode);
+    const saveId = CutoutVideo.findNode(wf, cfg.saveNode);
+    if (!keyId || !saveId) throw new UserError(cfg.noNodes);
+    Object.assign(wf[keyId].inputs, { screen_mode: s.screen_mode, tolerance: s.tolerance, despill_strength: s.despill_strength });
+    const info = await comfy.nodeInfo(cfg.keyNode);
+    if (info) CutoutVideo.fitInputs(wf[keyId].inputs, info);
+    const save = wf[saveId].inputs;
+    save.lossless = !!s.lossless;
+    save.quality = s.quality;
+    const fps = CutoutVideo.outputFps(wf);
+    if (fps) save.fps = fps.out;
+  }
+}
+
+// ===== 生成前の確認 =====
+// ワークフローの全ノードが ComfyUI にあるか（/object_info）と、モデルのファイル名が選べる値に入っているかを確かめる
+class WorkflowCheck {
+  // ノードの入力の仕様。ノードがなければ null、確かめられなければ undefined
+  static async nodeSpec(base, classType) {
+    try {
+      const res = await fetch(`${base}/object_info/${encodeURIComponent(classType)}`, { signal: AbortSignal.timeout(USER_SETTINGS.probeTimeoutMs * 3) });
+      if (!res.ok) return undefined;
+      const j = await res.json();
+      return j[classType] ? j[classType].input || {} : null;
+    } catch {
+      return undefined;
+    }
+  }
+
+  static folderFor(key, classType) {
+    const known = USER_SETTINGS.workflowParams.optionFolders[key];
+    if (known) return known;
+    const rule = USER_SETTINGS.precheck.folderRules.find(([re]) => re.test(key)) || USER_SETTINGS.precheck.folderRules.find(([re]) => re.test(classType));
+    return rule ? rule[1] : "";
+  }
+
+  static sameFile(a, b) {
+    return String(a).replace(/\\/g, "/") === String(b).replace(/\\/g, "/");
+  }
+
+  // ダウンロード先がわかっているモデルとカスタムノード（自然なループ・背景切り抜きの案内と同じもの）
+  static knownModel(file) {
+    const name = String(file).split(/[\\/]/).pop();
+    return USER_SETTINGS.loop.models.find((m) => m.file === name) || null;
+  }
+
+  static knownPack(classType) {
+    const n = [...USER_SETTINGS.loop.nodes, ...USER_SETTINGS.cutout.nodes].find((x) => x.classType === classType);
+    return n ? { ...USER_SETTINGS.loop.packs, ...USER_SETTINGS.cutout.packs }[n.pack] || null : null;
+  }
+
+  static async check(comfy, wf) {
+    try { await comfy.stats(); } catch { return { status: "unreachable", missingNodes: [], missingModels: [] }; }
+    const classes = [...new Set(Object.values(wf).map((n) => n?.class_type).filter(Boolean))];
+    const specs = Object.fromEntries(await Promise.all(classes.map(async (c) => [c, await WorkflowCheck.nodeSpec(comfy.base, c)])));
+    const missingNodes = classes.filter((c) => specs[c] === null).map((c) => ({ classType: c, pack: WorkflowCheck.knownPack(c) }));
+    // モデルは、出力までつながっているノードだけ（ComfyUI が実際に使うもの）
+    const reach = WorkflowParams.reachable(wf);
+    const ids = reach.size ? [...reach] : Object.keys(wf);
+    const missingModels = [];
+    const seen = new Set();
+    for (const id of ids) {
+      const node = wf[id];
+      const spec = specs[node?.class_type];
+      if (!spec) continue;
+      for (const [key, value] of Object.entries(node.inputs || {})) {
+        if (typeof value !== "string" || !USER_SETTINGS.precheck.modelFile.test(value) || seen.has(value)) continue;
+        const folder = WorkflowCheck.folderFor(key, node.class_type);
+        const options = ComfyClient.comboOptions(spec.required?.[key] || spec.optional?.[key]);
+        let missing;
+        if (options) missing = !options.some((o) => WorkflowCheck.sameFile(o, value));
+        else {
+          const list = folder ? await comfy.folderFiles(folder) : null;
+          missing = !!list && !LoopVideo.hasFile(list, String(value).split(/[\\/]/).pop());
+        }
+        if (!missing) continue;
+        seen.add(value);
+        missingModels.push({ file: value, folder, key, title: node._meta?.title || node.class_type, url: WorkflowCheck.knownModel(value)?.url || "" });
+      }
+    }
+    return { status: missingNodes.length || missingModels.length ? "missing" : "ready", missingNodes, missingModels };
+  }
+
+  // 足りないものの一覧（画面の表示とコピー用の文章）
+  static lines(result) {
+    const p = USER_SETTINGS.precheck;
+    return [
+      ...result.missingNodes.map((n) => ({ text: p.missingNode.replace("{name}", n.classType).replace("{pack}", n.pack ? `（${n.pack.name}）` : ""), url: n.pack?.url || "" })),
+      ...result.missingModels.map((m) => ({
+        text: p.missingModel.replace("{file}", m.file).replace("{folder}", m.folder || p.unknownFolder.replace("{title}", m.title).replace("{key}", m.key)),
+        url: m.url,
+      })),
+    ];
   }
 }
 
@@ -9426,6 +9667,8 @@ class MainView {
     this.on($("post-share"), "click", () => this.selectedJob && this.postToShareApp(this.selectedJob));
     this.on($("comfy-help-export"), "click", () => this.downloadHelpWorkflow());
     this.on($("comfy-help-close"), "click", () => { $("comfy-help").hidden = true; });
+    this.buildAnimBg();
+    this.buildPrecheck();
     this.on($("banner-open"), "click", () => this.openSettings());
   }
 
@@ -10444,7 +10687,7 @@ class MainViewFixedCamera {
       .map((g) => g.choices.find(([v]) => v === chosen[g.key])[2].replace("{vocab}", cfg.cameraVocab))
       .map((line) => (ref ? line.replaceAll("integrated_multimodal_description", "detailed_description") : line));
     if (this.view.isH3() && !ref && !loop) lines.unshift(cfg.firstLineRule.replace("{line}", this.view.instructionLine()));
-    if (loop) lines.unshift(...[USER_SETTINGS.loop.promptRule, USER_SETTINGS.loop.motion[chosen.motion] || USER_SETTINGS.loop.motion.normal, this.view.loopAudioRule()].filter(Boolean));
+    if (loop) lines.unshift(...[USER_SETTINGS.loop.promptRule, USER_SETTINGS.loop.motion[chosen.motion] || USER_SETTINGS.loop.motion.normal, this.view.loopAudioRule(), this.view.cutoutActive() && USER_SETTINGS.cutout.promptRule].filter(Boolean));
     if (chosen.mode === "FL2VA" && !this.view.last && !this.view.segCtx && !loop) lines.push(cfg.lastSameAsFirst);
     if (this.view.segCtx) lines.push(...this.view.segCtx.rules);
     if (ref) lines.push(cfg.refRolesWin);
@@ -10478,6 +10721,93 @@ class MainViewLoop {
     return this.view.store.ui.loop === "on" && !this.view.isRef() && !this.view.isLong() && this.view.isH3() && this.view.promptOptions().mode === "FL2VA" && !this.view.last;
   }
 
+  // 背景切り抜きは、自然なループの上で動く（ループを「する」にしているときだけ）
+  cutoutOn() {
+    return this.view.store.ui.loop === "on" && this.view.store.ui.cutout === "on";
+  }
+
+  cutoutActive() {
+    return this.view.loopActive() && this.view.cutoutOn();
+  }
+
+  loopVideoId() {
+    return this.view.cutoutOn() ? USER_SETTINGS.cutout.videoId : USER_SETTINGS.loop.videoId;
+  }
+
+  isLoopVideoId(id) {
+    return id === USER_SETTINGS.loop.videoId || id === USER_SETTINGS.cutout.videoId;
+  }
+
+  cutoutSettings() {
+    const ui = this.view.store.ui;
+    const s = { ...USER_SETTINGS.cutout.defaults, ...(ui.cutoutSettings || {}) };
+    if (!(s.screen_mode in USER_SETTINGS.cutout.screenModes)) s.screen_mode = USER_SETTINGS.cutout.defaults.screen_mode;
+    return s;
+  }
+
+  saveCutoutSettings(patch) {
+    this.view.saveUi({ cutoutSettings: { ...this.view.cutoutSettings(), ...patch } });
+    this.updateCutoutUi();
+  }
+
+  buildCutoutControls() {
+    const cfg = USER_SETTINGS.cutout;
+    $("cutout-label").textContent = cfg.label;
+    $("cutout-choice").replaceChildren(...cfg.choices.map(([value, label]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.dataset.value = value;
+      this.view.on(b, "click", () => {
+        // 「する」にしたら自然なループも「する」にする（背景切り抜きはループのワークフローの最後を差し替えたもの）
+        this.view.saveUi(value === "on" ? { cutout: value, loop: "on" } : { cutout: value });
+        this.updateLoopUi();
+      });
+      return b;
+    }));
+    fillSelect($("cutout-screen"), Object.entries(cfg.screenModes), this.view.cutoutSettings().screen_mode);
+    fillSelect($("cutout-lossless"), cfg.losslessChoices, this.view.cutoutSettings().lossless ? "1" : "0");
+    this.view.on($("cutout-screen"), "change", () => this.saveCutoutSettings({ screen_mode: $("cutout-screen").value }));
+    this.view.on($("cutout-lossless"), "change", () => this.saveCutoutSettings({ lossless: $("cutout-lossless").value === "1" }));
+    this.view.on($("cutout-tolerance"), "input", () => this.saveCutoutSettings({ tolerance: Number($("cutout-tolerance").value) }));
+    this.view.on($("cutout-despill"), "input", () => this.saveCutoutSettings({ despill_strength: Number($("cutout-despill").value) }));
+    this.view.on($("cutout-quality"), "input", () => this.saveCutoutSettings({ quality: Number($("cutout-quality").value) }));
+  }
+
+  updateCutoutUi(visible = !$("loop-box").hidden) {
+    const cfg = USER_SETTINGS.cutout;
+    const on = this.view.cutoutOn();
+    const s = this.view.cutoutSettings();
+    $("cutout-box").hidden = !visible;
+    PanelWindow.queryAll("#cutout-choice button").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.value === (on ? "on" : "off")));
+      b.disabled = !!this.view.running;
+    });
+    $("cutout-info").textContent = (on ? cfg.info.on : cfg.info.off).replace("{name}", cfg.workflowName);
+    $("cutout-settings").hidden = !(visible && on);
+    if ($("cutout-settings").hidden) return;
+    // キー色: 導入済みの VNCCSChromaKey の選べる値に合わせる（項目がなければ自動判定）
+    const keyInfo = this.view.cutoutKeyInfo;
+    const screenSpec = keyInfo ? keyInfo.required?.screen_mode || keyInfo.optional?.screen_mode : null;
+    const screens = screenSpec ? ComfyClient.comboOptions(screenSpec) || [] : null;
+    const entries = screens ? screens.map((v) => [v, cfg.screenModes[v] || v]) : Object.entries(cfg.screenModes);
+    const noScreen = !!keyInfo && !screenSpec;
+    fillSelect($("cutout-screen"), noScreen ? [["auto", cfg.screenModes.auto]] : entries, noScreen ? "auto" : s.screen_mode);
+    $("cutout-screen").disabled = noScreen || !!this.view.running;
+    $("cutout-tolerance").value = s.tolerance;
+    $("cutout-tolerance-out").textContent = Number(s.tolerance).toFixed(2);
+    $("cutout-despill").value = s.despill_strength;
+    $("cutout-despill-out").textContent = Number(s.despill_strength).toFixed(2);
+    $("cutout-lossless").value = s.lossless ? "1" : "0";
+    $("cutout-quality").value = s.quality;
+    $("cutout-quality-out").textContent = s.quality;
+    // 可逆のときは品質を使わない
+    $("cutout-quality-field").hidden = !!s.lossless;
+    for (const id of ["cutout-tolerance", "cutout-despill", "cutout-lossless", "cutout-quality"]) $(id).disabled = !!this.view.running;
+    const fps = this.view.store.video ? CutoutVideo.outputFps(this.view.effectiveWorkflow()) : null;
+    $("cutout-note").textContent = [fps && cfg.fpsNote.replace("{fps}", fps.fps).replace("{mul}", fps.mul).replace("{out}", fps.out), noScreen && cfg.noScreenMode].filter(Boolean).join("\n");
+  }
+
   buildLoopControls() {
     const cfg = USER_SETTINGS.loop;
     $("loop-label").textContent = cfg.label;
@@ -10487,13 +10817,14 @@ class MainViewLoop {
       b.textContent = label;
       b.dataset.value = value;
       this.view.on(b, "click", () => {
-        this.view.saveUi({ loop: value });
+        this.view.saveUi(value === "on" ? { loop: value } : { loop: value, cutout: "off" });
         this.updateLoopUi();
         if (value === "on") this.checkLoop();
       });
       return b;
     }));
     this.buildLoopAudio();
+    this.buildCutoutControls();
     $("loop-guide-title").textContent = cfg.guide.title;
     $("loop-guide-tip").textContent = cfg.guide.tip;
     $("loop-recheck").textContent = cfg.guide.recheck;
@@ -10632,7 +10963,8 @@ class MainViewLoop {
     const note = cfg.lengthNote.replace("{list}", cfg.lengths.map((l) => LoopVideo.secondsOf(l)).join(" / "))
       .replace("{sec}", LoopVideo.secondsOf(frames)).replace("{frames}", frames).replace("{prev}", this.view.store.ui.loopPrevSeconds ?? "");
     $("loop-info").textContent = on ? `${cfg.info.on}${note}` : cfg.info.off;
-    if (visible && on && (this.view.loopState.status === "idle" || this.view.loopState.url !== this.loopComfyUrl()) && this.view.loopState.status !== "checking") this.checkLoop();
+    this.updateCutoutUi(visible);
+    if (visible && on && (this.view.loopState.status === "idle" || this.view.loopState.url !== this.loopComfyUrl() || this.view.loopState.id !== this.view.loopVideoId()) && this.view.loopState.status !== "checking") this.checkLoop();
     const status = on && visible ? this.view.loopState.status : "idle";
     $("loop-status").textContent = { checking: cfg.guide.checking, ready: cfg.guide.ready }[status] || "";
     $("loop-guide").hidden = !["missing", "unreachable"].includes(status);
@@ -10641,19 +10973,21 @@ class MainViewLoop {
 
   loopProfile() {
     const d = this.view.store.data;
-    const id = USER_SETTINGS.loop.videoId;
-    d.videoProfiles[id] ??= SettingsStore.defaultVideoProfile(LoopVideo.spec());
+    const id = this.view.loopVideoId();
+    d.videoProfiles[id] ??= SettingsStore.defaultVideoProfile(LoopVideo.spec(id === USER_SETTINGS.cutout.videoId));
     return d.videoProfiles[id];
   }
 
   syncLoopProfile(active) {
     const d = this.view.store.data;
     const ui = this.view.store.ui;
-    const id = USER_SETTINGS.loop.videoId;
-    if (active === (d.videoActive === id)) return false;
+    const id = this.view.loopVideoId();
+    const inLoop = this.view.isLoopVideoId(d.videoActive);
+    if (active ? d.videoActive === id : !inLoop) return false;
     if (active) {
       const profile = this.loopProfile();
-      ui.loopPrevVideo = d.videoActive;
+      // ループ ⇔ 背景切り抜きの切り替えでは、元に戻す先のワークフローはそのまま
+      if (!inLoop) ui.loopPrevVideo = d.videoActive;
       if (d.videoProfiles[d.videoActive]) profile.comfyUrl = d.videoProfiles[d.videoActive].comfyUrl;
       d.videoActive = id;
     } else {
@@ -10678,10 +11012,9 @@ class MainViewLoop {
 
   fillVideoSelect() {
     const d = this.view.store.data;
-    const loopId = USER_SETTINGS.loop.videoId;
-    const locked = d.videoActive === loopId;
-    const videos = Object.entries(d.videoProfiles).filter(([id]) => this.view.profileFits(id) && (locked || id !== loopId)).map(([id, p]) => [id, p.name]);
-    const entries = locked ? [[loopId, d.videoProfiles[loopId].name]] : [...(videos.length ? videos : [["", "（この作り方のワークフローがありません）"]]), ["__add__", USER_SETTINGS.messages.addWorkflowOption]];
+    const locked = this.view.isLoopVideoId(d.videoActive);
+    const videos = Object.entries(d.videoProfiles).filter(([id]) => this.view.profileFits(id) && !this.view.isLoopVideoId(id)).map(([id, p]) => [id, p.name]);
+    const entries = locked ? [[d.videoActive, d.videoProfiles[d.videoActive].name]] : [...(videos.length ? videos : [["", "（この作り方のワークフローがありません）"]]), ["__add__", USER_SETTINGS.messages.addWorkflowOption]];
     fillSelect($("sel-video"), entries, d.videoActive);
     $("sel-video").disabled = locked;
     $("sel-video-field").title = locked ? USER_SETTINGS.loop.videoLocked : "";
@@ -10716,10 +11049,11 @@ class MainViewLoop {
     const cfg = USER_SETTINGS.loop;
     const g = cfg.guide;
     const st = this.view.loopState;
+    const packs = { ...cfg.packs, ...USER_SETTINGS.cutout.packs };
     const missingPacks = new Set(st.missingNodes.map((n) => n.pack));
     $("loop-guide-lead").textContent = st.status === "unreachable" ? g.unreachable : g.lead;
     const items = [
-      ...st.missingNodes.map((n) => g.missingNode.replace("{name}", n.classType).replace("{pack}", cfg.packs[n.pack].name)),
+      ...st.missingNodes.map((n) => g.missingNode.replace("{name}", n.classType).replace("{pack}", packs[n.pack].name)),
       ...st.missingModels.map((m) => g.missingModel.replace("{file}", m.file).replace("{folder}", m.folder)),
     ].map((text) => {
       const li = document.createElement("li");
@@ -10736,14 +11070,15 @@ class MainViewLoop {
       a.textContent = label;
       return a;
     };
-    $("loop-guide-steps").replaceChildren(...g.steps.map((step) => {
+    const steps = st.cutout ? [...g.steps.slice(0, -2), USER_SETTINGS.cutout.guideStep, ...g.steps.slice(-2)] : g.steps;
+    $("loop-guide-steps").replaceChildren(...steps.map((step) => {
       const li = document.createElement("li");
       const lead = document.createElement("span");
       lead.textContent = step.text + (step.pack && missingPacks.has(step.pack) ? g.missingMark : "");
       li.appendChild(lead);
       if (step.pack) {
         const p = document.createElement("div");
-        p.appendChild(link(cfg.packs[step.pack].url));
+        p.appendChild(link(packs[step.pack].url));
         li.appendChild(p);
       }
       if (step.models) {
@@ -10763,13 +11098,17 @@ class MainViewLoop {
   async checkLoop() {
     const token = {};
     const url = this.loopComfyUrl();
-    this.view.loopState = { status: "checking", token, url, missingNodes: [], missingModels: [] };
+    const id = this.view.loopVideoId();
+    const cutout = id === USER_SETTINGS.cutout.videoId;
+    this.view.loopState = { status: "checking", token, url, id, cutout, missingNodes: [], missingModels: [] };
     this.updateLoopUi();
-    const id = USER_SETTINGS.loop.videoId;
     const profile = this.loopProfile();
-    const result = await LoopVideo.check(new ComfyClient(url), WorkflowParams.apply(profile.workflow, this.view.overridesFor(id)));
+    const comfy = new ComfyClient(url);
+    const result = await LoopVideo.check(comfy, WorkflowParams.apply(profile.workflow, this.view.overridesFor(id)), cutout);
+    // 背景切り抜き: 導入済みの VNCCSChromaKey の入力（キー色の選べる値など）を読む
+    if (cutout && result.status === "ready") this.view.cutoutKeyInfo = await comfy.nodeInfo(USER_SETTINGS.cutout.keyNode);
     if (this.view.loopState.token !== token) return this.view.loopState;
-    this.view.loopState = { ...result, url };
+    this.view.loopState = { ...result, url, id, cutout };
     this.updateLoopUi();
     return this.view.loopState;
   }
@@ -10779,6 +11118,7 @@ class MainViewLoop {
     const m = USER_SETTINGS.loop.messages;
     const st = await this.checkLoop();
     if (st.status === "unreachable") throw new UserError(m.unreachable);
+    if (st.missingNodes?.some((n) => n.classType === USER_SETTINGS.cutout.keyNode)) throw new UserError(USER_SETTINGS.cutout.missingKey);
     if (st.status !== "ready") throw new UserError(m.notReady);
   }
 
@@ -10988,7 +11328,7 @@ class MainViewModeAndMaterials {
   // その作り方で使えるワークフローか
   profileFits(id, flow = this.view.store.flow) {
     const p = this.view.store.data.videoProfiles[id];
-    if (id === USER_SETTINGS.loop.videoId && this.view.store.data.videoActive !== id) return false;
+    if (this.view.isLoopVideoId(id) && this.view.store.data.videoActive !== id) return false;
     return !!p && WorkflowMapper.flowOf(p.mapping) === flow;
   }
 
@@ -11536,7 +11876,7 @@ class MainViewMachineSpec {
     const lines = cfg.groups.filter((g) => chosen[g.key] && !(this.view.isRef() && g.key === "mode") && (this.view.isH3() || !cfg.h3Only.includes(g.key)))
       .map((g) => `${g.label}: ${(g.choices.find(([v]) => v === chosen[g.key]) || [])[1] || chosen[g.key]}`);
     if (this.view.isRef()) lines.push("作り方: 素材から動画（素材の使い方の指定を優先）");
-    else if (this.view.isH3()) lines.push(`モードの意味: ${this.view.loopActive() ? USER_SETTINGS.loop.storyMode : cfg.modeInfo[chosen.mode]}`);
+    else if (this.view.isH3()) lines.push(`モードの意味: ${this.view.loopActive() ? USER_SETTINGS.loop.storyMode + (this.view.cutoutActive() ? USER_SETTINGS.cutout.storyNote : "") : cfg.modeInfo[chosen.mode]}`);
     if (this.view.loopActive() && this.view.loopAudioStory()) lines.push(this.view.loopAudioStory());
     lines.push(`長さ: ${this.view.loopActive() ? LoopVideo.secondsOf(LoopVideo.lengthFor($("seconds").value)).toFixed(2) : $("seconds").value}秒`);
     return lines.join("\n");
@@ -11639,6 +11979,7 @@ class MainViewMachineSpec {
       this.view.requireSource();
       this.view.requireVideo();
       await this.view.requireLoopReady();
+      await this.view.requireWorkflowReady();
       this.planBusy(["story", "prompt-en", this.view.store.data.translate && "prompt-ja"]);
       await this.makeStory(signal);
       await this.makePrompt(signal);
@@ -11674,6 +12015,7 @@ class MainViewMachineSpec {
       this.view.requireVideo();
       if (!$("prompt-en").value.trim()) throw new UserError(USER_SETTINGS.messages.needPrompt);
       await this.view.requireLoopReady();
+      await this.view.requireWorkflowReady();
       this.startJobs();
     });
   }
@@ -11755,6 +12097,7 @@ class MainViewMachineSpec {
       aspect: ui.aspect, megapixels: Number(ui.megapixels), fit: ui.fit, focus: { ...this.view.focus },
       img: this.view.img, meta: this.view.meta, file: this.view.file, last: options.mode === "FL2VA" && this.view.last ? { ...this.view.last } : null, options,
       flow: this.view.store.flow, refs: null, loopAudio: loop ? this.view.loopAudioJob() : null,
+      cutout: loop && this.view.cutoutOn() ? clone(this.view.cutoutSettings()) : null,
       direction: (ui.direction || "").trim(), story: $("story").value,
       skills: this.view.store.activeSkillObjects().map((s) => s.name), style: this.view.store.styleFor(v)?.name,
       llm: this.view.store.llm?.name, llmModel: this.view.store.llm?.model,
@@ -11801,7 +12144,7 @@ class MainViewMachineSpec {
       ui: clone({
         aspect: ui.aspect, megapixels: ui.megapixels, megapixelsAuto: !!ui.megapixelsAuto, fit: ui.fit, seconds: Number($("seconds").value),
         seed: ui.seed ?? "", negative: ui.negative ?? "", direction: ui.direction ?? "", promptOptions: ui.promptOptions,
-        flow: this.view.store.flow, loop: ui.loop,
+        flow: this.view.store.flow, loop: ui.loop, cutout: ui.cutout || "off", cutoutSettings: clone(this.view.cutoutSettings()),
       }),
     };
   }
@@ -13139,6 +13482,7 @@ class MainViewLongRun {
     this.view.guard(async (signal) => {
       this.view.requireSource();
       this.view.requireVideo();
+      await this.view.requireWorkflowReady();
       this.view.keyNotes = [];
       if (this.view.longFinal?.keyInfo?.source !== "drop") this.view.longFinal = null;
       await this.planLong(signal, false, true);
@@ -14193,7 +14537,7 @@ class MainViewState {
   static jobState(job, current) {
     const keys = ["stamp", "prompt", "promptJa", "seconds", "negative", "aspect", "megapixels", "fit", "focus", "options", "flow", "direction", "story",
       "skills", "style", "llm", "llmModel", "restore", "overrides", "profile", "values", "size", "duration", "warning", "warningLong",
-      "queuedAt", "startedAt", "finishedAt", "batchIndex", "batchTotal", "segment", "keyPrompts", "ext", "filename", "comfyFile", "seedInput"];
+      "queuedAt", "startedAt", "finishedAt", "batchIndex", "batchTotal", "segment", "keyPrompts", "ext", "filename", "comfyFile", "seedInput", "cutout"];
     const out = {};
     for (const k of keys) if (job[k] !== undefined) out[k] = clone(job[k]);
     out.current = !!current;
@@ -14265,7 +14609,7 @@ class MainViewState {
     } finally {
       this.gifBusy = false;
       button.textContent = m.idle;
-      button.disabled = !this.view.selectedJob?.blob;
+      button.disabled = !this.view.selectedJob?.blob || MainView.isAnimImage(this.view.selectedJob);
     }
   }
 
@@ -14425,6 +14769,7 @@ class MainViewState {
     const workflow = WorkflowMapper.apply(v.workflow, v.mapping, values);
     if (job.flow === "ref") await this.applyMaterials(comfy, job, workflow, size);
     else await this.applyImage(comfy, job, workflow, size, values);
+    if (job.cutout) await CutoutVideo.apply(comfy, workflow, job.cutout);
     job.workflow = workflow;
     if (signal.aborted) throw new DOMException("aborted", "AbortError");
     await this.view.voiceBeforeVideo();
@@ -14452,7 +14797,7 @@ class MainViewState {
       job.comfyFile = { filename: info.filename, subfolder: info.subfolder || "", type: info.type || "output" };
       job.ext = (info.filename.match(/\.\w+$/) || [".mp4"])[0];
       const rawUrl = URL.createObjectURL(raw);
-      const actual = await this.videoSize(rawUrl);
+      const actual = MainView.isAnimImage(job) ? await this.imageSize(rawUrl) : await this.videoSize(rawUrl);
       URL.revokeObjectURL(rawUrl);
       job.duration = actual?.duration || null;
       job.blob = await this.view.embedMetadata(job, raw);
@@ -14579,6 +14924,21 @@ class MainViewState {
     return values;
   }
 
+  // アニメーション WebP（背景切り抜き）の大きさ。長さは読めないので null
+  imageSize(url) {
+    return new Promise((resolve) => {
+      const probe = new Image();
+      probe.onload = () => resolve(probe.naturalWidth && probe.naturalHeight ? { width: probe.naturalWidth, height: probe.naturalHeight, duration: null } : null);
+      probe.onerror = () => resolve(null);
+      probe.src = url;
+    });
+  }
+
+  // 結果が動画ではなく画像（アニメーション WebP）か
+  static isAnimImage(job) {
+    return /\.webp$/i.test(job?.ext || job?.filename || "");
+  }
+
   videoSize(url) {
     return new Promise((resolve) => {
       const probe = document.createElement("video");
@@ -14627,7 +14987,8 @@ class MainViewState {
     this.view.selectedJob = job;
     const video = $("video");
     if (!keepPlaylist && this.view.playlist) { this.view.playlist = null; video.loop = true; }
-    if (job?.url) {
+    const anim = !!job?.url && MainView.isAnimImage(job);
+    if (job?.url && !anim) {
       video.poster = job.thumb;
       if (video.getAttribute("src") !== job.url) video.src = job.url;
       video.hidden = false;
@@ -14638,8 +14999,20 @@ class MainViewState {
       video.load();
       video.hidden = true;
     }
+    // 背景切り抜きの結果（透過アニメーション WebP）は画像として、チェッカー柄・白・黒の上で見せる
+    const animEl = $("screen-anim");
+    if (anim) {
+      if (animEl.getAttribute("src") !== job.url) animEl.src = job.url;
+    } else {
+      animEl.removeAttribute("src");
+    }
+    animEl.hidden = !anim;
+    $("anim-bg-box").hidden = !anim;
+    this.applyAnimBg();
+    $("dl-video").textContent = anim ? USER_SETTINGS.cutout.saveLabel : "動画を保存";
     $("dl-video").disabled = !job?.blob;
-    $("dl-gif").disabled = !job?.blob || !!this.gifBusy;
+    // GIF は 1bit 透過でフチが壊れるので、アニメーション WebP からは作らない
+    $("dl-gif").disabled = !job?.blob || !!this.gifBusy || anim;
     $("dl-prompt").disabled = !job;
     $("post-share").disabled = !job?.blob;
     $("player-label").textContent = this.view.playlist
@@ -14648,6 +15021,25 @@ class MainViewState {
     $("player-label").classList.toggle("active", !!job);
     this.view.showLongPrompt(job);
     this.renderJobs();
+  }
+
+  // 透過アニメーション WebP の下に敷く背景（チェッカー柄・白・黒）
+  applyAnimBg() {
+    const bg = USER_SETTINGS.cutout.bgChoices.some(([v]) => v === this.view.store.ui.animBg) ? this.view.store.ui.animBg : USER_SETTINGS.cutout.bgChoices[0][0];
+    for (const [v] of USER_SETTINGS.cutout.bgChoices) $("screen").classList.toggle(`anim-${v}`, v === bg);
+    PanelWindow.queryAll("#anim-bg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === bg)));
+  }
+
+  buildAnimBg() {
+    $("anim-bg").replaceChildren(...USER_SETTINGS.cutout.bgChoices.map(([value, label]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.dataset.value = value;
+      this.view.on(b, "click", () => { this.view.saveUi({ animBg: value }); this.applyAnimBg(); });
+      return b;
+    }));
+    this.applyAnimBg();
   }
 
   // プレビュー欄の表示を、選んでいる動画の状態に合わせる。
@@ -14669,6 +15061,7 @@ class MainViewState {
     still.hidden = !showStill || !job?.thumb;
     if (showStill && still.getAttribute("src") !== job.thumb) still.src = job.thumb;
     empty.hidden = !!job?.url;
+    $("screen").classList.toggle("is-anim", !!job?.url && MainView.isAnimImage(job));
     if (!job) { empty.textContent = USER_SETTINGS.messages.screenEmpty; return; }
     if (job.url) return;
     const percent = Math.round((job.progress || 0) * 100);
@@ -15629,6 +16022,91 @@ class MainViewVoice {
 }
 
 // ===== MainView の組み立て =====
+// ===== 生成前の確認（足りないノード・モデルを、文章AIや動画の生成を始める前に知らせる） =====
+class MainViewPrecheck {
+  constructor(view) {
+    this.view = view;
+  }
+
+  buildPrecheck() {
+    const p = USER_SETTINGS.precheck;
+    $("precheck-title").textContent = p.title;
+    $("precheck-recheck").textContent = p.recheck;
+    $("precheck-copy").textContent = p.copy;
+    $("precheck-open").textContent = p.open;
+    this.view.on($("precheck-close"), "click", () => { $("precheck-help").hidden = true; });
+    this.view.on($("precheck-recheck"), "click", () => this.recheckWorkflow());
+    this.view.on($("precheck-copy"), "click", () => {
+      navigator.clipboard?.writeText(this.precheckText || "").then(() => this.view.status(p.copied)).catch(() => {});
+    });
+  }
+
+  // いまのワークフロー（「詳しい設定」・追加の LoRA を入れたもの）に必要なものが ComfyUI にあるか確かめる
+  async checkWorkflow() {
+    const v = this.view.requireVideo();
+    return { v, result: await WorkflowCheck.check(new ComfyClient(v.comfyUrl), this.view.effectiveWorkflow()) };
+  }
+
+  async requireWorkflowReady() {
+    const p = USER_SETTINGS.precheck;
+    $("precheck-help").hidden = true;
+    this.view.status(p.checking);
+    const { v, result } = await this.checkWorkflow();
+    if (result.status === "unreachable") throw new UserError(p.unreachable.replace("{url}", v.comfyUrl));
+    if (result.status === "missing") {
+      this.showPrecheck(result, v);
+      throw new UserError(p.stopped);
+    }
+  }
+
+  async recheckWorkflow() {
+    const p = USER_SETTINGS.precheck;
+    $("precheck-recheck").disabled = true;
+    try {
+      this.view.status(p.checking);
+      const { v, result } = await this.checkWorkflow();
+      if (result.status === "unreachable") return this.view.status(p.unreachable.replace("{url}", v.comfyUrl), true);
+      if (result.status === "missing") return this.showPrecheck(result, v);
+      $("precheck-help").hidden = true;
+      this.view.status(p.ready);
+    } catch (err) {
+      this.view.status(err.message || String(err), true);
+    } finally {
+      $("precheck-recheck").disabled = false;
+    }
+  }
+
+  showPrecheck(result, v) {
+    const p = USER_SETTINGS.precheck;
+    const lines = WorkflowCheck.lines(result);
+    const lead = p.lead.replace("{name}", v.name || v.workflowName || "").replace("{url}", v.comfyUrl);
+    $("precheck-lead").textContent = lead;
+    $("precheck-items").replaceChildren(...lines.map((line) => {
+      const li = document.createElement("li");
+      li.append(line.text);
+      if (line.url) {
+        const a = document.createElement("a");
+        a.href = line.url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = " ダウンロード / 入手先 ↗";
+        li.append(a);
+      }
+      return li;
+    }));
+    const steps = [result.missingNodes.length && p.steps.nodes, result.missingModels.length && p.steps.models, p.steps.restart].filter(Boolean);
+    $("precheck-steps").replaceChildren(...steps.map((text) => {
+      const li = document.createElement("li");
+      li.textContent = text;
+      return li;
+    }));
+    $("precheck-open").href = v.comfyUrl;
+    this.precheckText = [p.title, lead, "", ...lines.map((l) => `・${l.text}${l.url ? `\n  ${l.url}` : ""}`), "", ...steps.map((s, i) => `${i + 1}. ${s}`)].join("\n");
+    $("precheck-help").hidden = false;
+    $("precheck-help").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+}
+
 const PART_INSTANCES = new WeakMap();
 
 function partOf(view, Part) {
@@ -15662,6 +16140,7 @@ installParts(MainView, [
   MainViewAutoSize,
   MainViewFixedCamera,
   MainViewLoop,
+  MainViewPrecheck,
   MainViewModeAndMaterials,
   MainViewMachineSpec,
   MainViewEditing,
