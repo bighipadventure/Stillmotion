@@ -238,6 +238,7 @@ label.check input { margin: 0; }
 .msg { font-size: 13px; margin: 6px 0; white-space: pre-wrap; }
 .msg.ok { color: var(--ok); }
 .msg.err { color: var(--danger); }
+#gallery-msg button { margin-left: 8px; }
 details > summary {
   list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 4px 0;
   font-size: 12px; font-weight: 600; color: var(--muted);
@@ -1432,6 +1433,7 @@ dialog#settings::backdrop { background: var(--backdrop); }
         </div>
       </div>
       <div class="panel-body">
+        <p class="msg" id="gallery-msg" aria-live="polite" hidden></p>
         <p class="note" id="gallery-empty">「最初から実行」を押すと、作った動画がここに古い順（左）から並びます。パネルを押すと下で確認できます。</p>
         <div class="gallery" id="gallery" aria-label="作った動画"></div>
         <div class="screen" id="screen">
@@ -1940,6 +1942,12 @@ dialog#settings::backdrop { background: var(--backdrop); }
           <button id="export-settings">設定を書き出す</button>
           <label class="filebtn"><input type="file" id="import-settings" accept=".json" aria-label="設定を読み込む">設定を読み込む</label>
         </div>
+      </div>
+      <div class="card" id="trash-card">
+        <h4 class="card-title" id="trash-title"></h4>
+        <p class="note" id="trash-note"></p>
+        <p class="note" id="trash-state"></p>
+        <div class="row"><button id="trash-connect"></button><button id="trash-disconnect" hidden></button></div>
       </div>
       <div class="card danger-zone">
         <h4 class="card-title">キャッシュをすべて削除して初期状態に戻す</h4>
@@ -4931,6 +4939,27 @@ if __name__ == "__main__":
   customModelValue: "__custom__",
   metadataFormat: "stillmotion-metadata",
   metadataVersion: 1,
+  outputTrash: {
+    db: "stillmotion-output-trash", store: "handles", key: "output", pickerId: "stillmotion-output", folder: "_trash", bases: [[], ["output"]], action: "backup",
+    messages: {
+      unlinked: "一覧から外しました。ComfyUI の output フォルダをつなぐと、動画のファイルも Stillframe と同じ _trash に移せます（設定 →「バックアップ・初期化」）。",
+      denied: "一覧から外しましたが、output フォルダへの書き込みが許可されなかったため、ファイルは移していません。",
+      missing: "一覧から外しましたが、つないだフォルダ（{folder}）に「{name}」が見つからなかったため、ファイルは移していません。ComfyUI の output フォルダをつないでください。",
+      moved: "「{name}」をごみ箱（{folder}）に移しました。",
+      failed: "一覧から外しましたが、ファイルを移せませんでした: {err}",
+    },
+    ui: {
+      title: "消した動画のごみ箱",
+      note: "ComfyUI の output フォルダ（ComfyUI のフォルダでも可）をつなぐと、「動画」欄の「削除」で消したとき、ComfyUI が保存した動画のファイルを output の中の _trash フォルダに移します（PC から消すのではありません）。Stillframe と同じ _trash なので、Stillframe で同じフォルダをつないでいれば「ごみ箱」の表示に並び、元に戻せます。",
+      unsupported: "このブラウザはフォルダをつなげません（Chrome か Edge を使ってください）。",
+      none: "つないでいません",
+      linked: "つないでいるフォルダ: {name}",
+      connect: "output フォルダをつなぐ",
+      change: "別のフォルダにする",
+      disconnect: "つなぐのをやめる",
+      open: "output フォルダの設定を開く",
+    },
+  },
   shareHandoff: {
     db: "stillmotion-handoff", store: "videos",
     // Prompt Reel の投稿画面に最初から付けるタグ。voiceTag は Irodori-TTS で作った音声を素材に使ったときだけ足す
@@ -8151,6 +8180,148 @@ class FrameFitter {
         resolve(new File([blob], `${baseName}_${canvas.width}x${canvas.height}.png`, { type: "image/png" }));
       }, "image/png");
     });
+  }
+}
+
+// ===== OUTPUT TRASH (SAME CODE IN STILLSHEET / STILLMOTION; SAME _trash AS STILLFRAME) =====
+class OutputTrash {
+  constructor(cfg) {
+    this.cfg = cfg;
+    this.handle = null;
+    this.hinted = false;
+    this.ready = this.load();
+  }
+
+  get supported() { return typeof window.showDirectoryPicker === "function"; }
+  get connected() { return !!this.handle; }
+  get name() { return this.handle?.name || ""; }
+
+  static fill(text, vars) {
+    return String(text).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+  }
+
+  static fileOf(info) {
+    if (!info?.filename || (info.type && info.type !== "output")) return null;
+    return { filename: info.filename, subfolder: info.subfolder || "", type: "output" };
+  }
+
+  // STORED FOLDER HANDLE
+  db() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(this.cfg.db, 1);
+      req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(this.cfg.store)) req.result.createObjectStore(this.cfg.store); };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async load() {
+    try {
+      const db = await this.db();
+      try {
+        this.handle = await new Promise((resolve) => {
+          const req = db.transaction(this.cfg.store).objectStore(this.cfg.store).get(this.cfg.key);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } finally { db.close(); }
+    } catch { this.handle = null; }
+  }
+
+  async keep(handle) {
+    const db = await this.db();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(this.cfg.store, "readwrite");
+        const store = tx.objectStore(this.cfg.store);
+        if (handle) store.put(handle, this.cfg.key); else store.delete(this.cfg.key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+  }
+
+  async connect() {
+    if (!this.supported) return false;
+    let handle;
+    try { handle = await window.showDirectoryPicker({ id: this.cfg.pickerId, mode: "readwrite" }); } catch { return false; }
+    this.handle = handle;
+    await this.keep(handle);
+    return true;
+  }
+
+  async disconnect() {
+    this.handle = null;
+    await this.keep(null);
+  }
+
+  // MOVE A FILE INTO _trash
+  static async permission(handle) {
+    const opts = { mode: "readwrite" };
+    try {
+      if ((await handle.queryPermission?.(opts)) === "granted") return true;
+      return (await handle.requestPermission?.(opts)) === "granted";
+    } catch { return false; }
+  }
+
+  static async dirOf(root, parts, create) {
+    let dir = root;
+    for (const part of parts) dir = await dir.getDirectoryHandle(part, { create });
+    return dir;
+  }
+
+  static async freeName(dir, name) {
+    const dot = name.lastIndexOf(".");
+    const stem = dot > 0 ? name.slice(0, dot) : name;
+    const ext = dot > 0 ? name.slice(dot) : "";
+    for (let k = 0; ; k++) {
+      const candidate = k ? `${stem}_${k}${ext}` : name;
+      try { await dir.getFileHandle(candidate); } catch { return candidate; }
+    }
+  }
+
+  async locate(file) {
+    const sub = String(file.subfolder || "").split(/[\\/]/).filter(Boolean);
+    for (const base of this.cfg.bases) {
+      try {
+        const root = await OutputTrash.dirOf(this.handle, base, false);
+        const dir = await OutputTrash.dirOf(root, sub, false);
+        return { base, root, dir, file: await dir.getFileHandle(file.filename) };
+      } catch {}
+    }
+    return null;
+  }
+
+  async discard(file) {
+    const M = this.cfg.messages;
+    if (!file?.filename) return null;
+    await this.ready;
+    if (!this.handle) {
+      if (this.hinted) return null;
+      this.hinted = true;
+      return { text: M.unlinked, kind: "warn", action: this.cfg.action };
+    }
+    if (!(await OutputTrash.permission(this.handle))) return { text: M.denied, kind: "warn", action: this.cfg.action };
+    const found = await this.locate(file);
+    if (!found) return { text: OutputTrash.fill(M.missing, { name: file.filename, folder: this.name }), kind: "warn", action: this.cfg.action };
+    try {
+      const dest = await OutputTrash.dirOf(found.root, [this.cfg.folder], true);
+      const destName = await OutputTrash.freeName(dest, file.filename);
+      let moved = false;
+      if (typeof found.file.move === "function") {
+        try { await found.file.move(dest, destName); moved = true; } catch {}
+      }
+      if (!moved) {
+        const out = await dest.getFileHandle(destName, { create: true });
+        const w = await out.createWritable();
+        await w.write(await found.file.getFile());
+        await w.close();
+        await found.dir.removeEntry(file.filename);
+      }
+      return { text: OutputTrash.fill(M.moved, { name: destName, folder: [this.name, ...found.base, this.cfg.folder].filter(Boolean).join("/") }), kind: "ok" };
+    } catch (err) {
+      return { text: OutputTrash.fill(M.failed, { err: err?.message || String(err) }), kind: "err", action: this.cfg.action };
+    }
   }
 }
 
@@ -14974,6 +15145,7 @@ class MainViewState {
 
   removeJob(job) {
     if (this.isPending(job)) return;
+    if (job.state === "done") this.trashOutput(job.comfyFile);
     if (job.url) URL.revokeObjectURL(job.url);
     // 長い動画の区間の動画を消したときは、その区間を「まだ」に戻す
     for (const g of this.view.longSegs || []) if (g.job === job) Object.assign(g, { job: null, first: null, last: null });
@@ -14981,6 +15153,26 @@ class MainViewState {
     this.view.jobs = this.view.jobs.filter((j) => j !== job);
     if (this.view.selectedJob === job) this.selectJob(null);
     else this.renderJobs();
+  }
+
+  trashOutput(file) {
+    if (!file || !this.view.trash) return;
+    this.view.trash.discard(OutputTrash.fileOf(file)).then((r) => { if (r) this.galleryMessage(r); });
+  }
+
+  galleryMessage({ text, kind, action }) {
+    const el = $("gallery-msg");
+    const kids = [document.createTextNode(text)];
+    if (action) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = USER_SETTINGS.outputTrash.ui.open;
+      b.addEventListener("click", () => this.view.openSettings(action));
+      kids.push(b);
+    }
+    el.replaceChildren(...kids);
+    el.className = `msg${kind ? ` ${kind}` : ""}`;
+    el.hidden = false;
   }
 
   selectJob(job, keepPlaylist = false) {
@@ -16325,7 +16517,20 @@ class SettingsView {
     this.loadAll();
     if (opts.newVideo) this.loadVideo(null);
     this.showPane(pane || this.store.ui.settingsPane || "guide");
+    this.trash?.ready.then(() => this.paintTrash());
     if (!this.dialog.open) this.dialog.showModal();
+  }
+
+  paintTrash() {
+    const t = this.trash;
+    const U = USER_SETTINGS.outputTrash.ui;
+    $("trash-title").textContent = U.title;
+    $("trash-note").textContent = U.note;
+    $("trash-state").textContent = !t.supported ? U.unsupported : t.connected ? U.linked.replace("{name}", t.name) : U.none;
+    $("trash-connect").textContent = t.connected ? U.change : U.connect;
+    $("trash-connect").disabled = !t.supported;
+    $("trash-disconnect").textContent = U.disconnect;
+    $("trash-disconnect").hidden = !t.connected;
   }
 
   // ===== 動画のワークフロー（画像から動画 / 素材から動画で別々に扱う） =====
@@ -16370,6 +16575,8 @@ class SettingsView {
 
   bind() {
     this.on($("close-settings"), "click", () => this.dialog.close());
+    this.on($("trash-connect"), "click", async () => { if (await this.trash?.connect()) this.paintTrash(); });
+    this.on($("trash-disconnect"), "click", async () => { await this.trash?.disconnect(); this.paintTrash(); });
     this.on(this.dialog, "close", () => { for (const k of ["llm", "video", "machine"]) this.flushAutosave(k); this.onChange(); });
     PanelWindow.queryAll(".tabs button").forEach((b) => this.on(b, "click", () => this.showPane(b.dataset.pane)));
     PanelWindow.queryAll("[data-copy]").forEach((b) => this.on(b, "click", () => {
@@ -17325,6 +17532,9 @@ class App {
     this.statusBar = new StatusBar(this.store);
     this.settings = new SettingsView(this.store, () => this.onSettingsChanged(), async () => { await this.main.cancel(); await Materials.clear(); });
     this.main = new MainView(this.store, this.statusBar, (pane, opts) => this.settings.open(typeof pane === "string" ? pane : null, opts || {}));
+    this.trash = new OutputTrash(USER_SETTINGS.outputTrash);
+    this.main.trash = this.trash;
+    this.settings.trash = this.trash;
     this.listeners = new AbortController();
     const signal = this.listeners.signal;
     $("open-settings").addEventListener("click", () => this.settings.open(), { signal });
