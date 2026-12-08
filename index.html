@@ -1092,6 +1092,36 @@ dialog#settings::backdrop { background: var(--backdrop); }
 .topbar button.quiet:hover:not(:disabled) { background: var(--control-hover); border-color: transparent; }
 .topbar .pill { min-height: var(--h-control); font-size: 12px; }
 /* ===== END SETTINGS SHELL ===== */
+
+/* ===== APP DIALOG（alert / confirm / prompt の代わり。shared/js/AppDialog.js） ===== */
+dialog.app-dlg {
+  width: min(420px, 100vw - 32px); max-width: none; padding: 0; margin: auto;
+  border: none; border-radius: var(--radius-l, 12px); background: var(--surface); color: var(--ink);
+  box-shadow: var(--shadow-high, 0 0 0 1px var(--line-strong));
+  font: inherit; font-size: 14px;
+}
+dialog.app-dlg::backdrop { background: var(--backdrop, rgba(0, 0, 0, .5)); }
+.app-dlg-body { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 20px 20px 16px; }
+.app-dlg-title { margin: 0; font-size: 16px; font-weight: 700; }
+.app-dlg-msg { margin: 0; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 60dvh; overflow-y: auto; }
+.app-dlg-input {
+  box-sizing: border-box; width: 100%; height: var(--h-control, 32px); padding: 0 10px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-s, 10px); background: var(--surface-2); color: var(--ink); font: inherit;
+}
+.app-dlg-input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.app-dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.app-dlg-btn {
+  min-width: 88px; height: var(--h-control, 32px); padding: 0 14px;
+  border: none; border-radius: var(--radius-s, 10px); background: var(--control); color: var(--ink);
+  font: inherit; font-size: 13px; cursor: pointer;
+}
+.app-dlg-btn:hover { background: var(--control-hover); }
+.app-dlg-btn:active { scale: .98; }
+.app-dlg-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.app-dlg-btn.is-ok { background: var(--primary); color: var(--on-primary); font-weight: 600; }
+.app-dlg-btn.is-ok:hover { background: var(--primary-hover, var(--primary)); }
+.app-dlg-btn.is-danger { background: var(--danger-fill, var(--danger)); color: var(--on-danger); font-weight: 600; }
+.app-dlg-btn.is-danger:hover { background: var(--danger-fill-hover, var(--danger-fill, var(--danger))); }
 </style>
 </head>
 <body>
@@ -3614,7 +3644,7 @@ Answer in natural Japanese only, in exactly this form and nothing else (no markd
     },
   },
 
-  // ===== Irodori Bridge の配布物（正本は Stillmotion/irodori-bridge/。_開発用/tools/sync_irodori_bridge.py で反映） =====
+  // ===== Irodori Bridge の配布物（正本は Stillmotion/irodori-bridge/。build.py が埋め込む） =====
   irodoriBridge: {
     folder: "irodori-bridge",
     zipName: "irodori-bridge.zip",
@@ -5736,6 +5766,115 @@ const timestamp = () => {
 
 class UserError extends Error {}
 
+// ===== アプリ内のお知らせ・確認・入力ダイアログ（alert / confirm / prompt の代わり） =====
+// ブラウザ標準の alert・confirm・prompt は見た目がアプリと合わず、処理も止めてしまうので、<dialog> で出す。
+// どれも Promise を返す。呼び出し側は await して結果を受け取る。
+//   await AppDialog.alert("保存できませんでした");
+//   if (!(await AppDialog.confirm("削除しますか？", { danger: true }))) return;
+//   const name = await AppDialog.prompt("名前", "初期値");   // キャンセルなら null
+// 見た目は shared/css/app-dialog.css（各アプリのトークンで描く）。
+// 押したボタンが「別ウィンドウ」に出したパネルの中にあるときは、そのウィンドウにダイアログを出す。
+class AppDialog {
+  static labels = { ok: "OK", cancel: "キャンセル" };
+
+  static alert(message, opts = {}) {
+    return AppDialog.open({ kind: "alert", message, ...opts }).then(() => undefined);
+  }
+
+  // OK なら true、キャンセル・Esc なら false
+  static confirm(message, opts = {}) {
+    return AppDialog.open({ kind: "confirm", message, ...opts }).then((r) => r === true);
+  }
+
+  // OK なら入力した文字列、キャンセル・Esc なら null
+  static prompt(message, value = "", opts = {}) {
+    return AppDialog.open({ kind: "prompt", message, value, ...opts });
+  }
+
+  // いま処理中のイベントが起きた document（別ウィンドウのパネルなら、そのウィンドウ）
+  static targetDocument() {
+    const t = globalThis.event && globalThis.event.target;
+    const doc = t && (t.ownerDocument || (t.nodeType === 9 ? t : null));
+    return doc && doc.defaultView && !doc.defaultView.closed ? doc : document;
+  }
+
+  static open({ kind, message, value = "", title = "", okText, cancelText, danger = false, placeholder = "" }) {
+    const doc = AppDialog.targetDocument();
+    const make = (tag, cls, text) => {
+      const el = doc.createElement(tag);
+      if (cls) el.className = cls;
+      if (text != null) el.textContent = text;
+      return el;
+    };
+    const dlg = make("dialog", `app-dlg app-dlg-${kind}`);
+    dlg.setAttribute("aria-modal", "true");
+    const form = make("form", "app-dlg-body");
+    form.method = "dialog";
+    if (title) form.append(make("h2", "app-dlg-title", title));
+    const msg = make("p", "app-dlg-msg", String(message ?? ""));
+    msg.id = `app-dlg-msg-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    dlg.setAttribute("aria-describedby", msg.id);
+    form.append(msg);
+    let input = null;
+    if (kind === "prompt") {
+      input = make("input", "app-dlg-input");
+      input.type = "text";
+      input.value = value == null ? "" : String(value);
+      input.placeholder = placeholder;
+      input.setAttribute("aria-labelledby", msg.id);
+      form.append(input);
+    }
+    const row = make("div", "app-dlg-actions");
+    let cancel = null;
+    if (kind !== "alert") {
+      cancel = make("button", "app-dlg-btn", cancelText || AppDialog.labels.cancel);
+      cancel.type = "button";
+      row.append(cancel);
+    }
+    const ok = make("button", `app-dlg-btn ${danger ? "is-danger" : "is-ok"}`, okText || AppDialog.labels.ok);
+    ok.type = "submit";
+    row.append(ok);
+    form.append(row);
+    dlg.append(form);
+    doc.body.append(dlg);
+
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (result) => {
+        if (done) return;
+        done = true;
+        if (dlg.open) dlg.close();
+        dlg.remove();
+        resolve(result);
+      };
+      const cancelResult = kind === "prompt" ? null : false;
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        finish(kind === "prompt" ? input.value : true);
+      });
+      if (cancel) cancel.addEventListener("click", () => finish(cancelResult));
+      // Esc（cancel イベント）や、外から閉じられたとき
+      dlg.addEventListener("cancel", (e) => { e.preventDefault(); finish(kind === "alert" ? true : cancelResult); });
+      dlg.addEventListener("close", () => finish(kind === "alert" ? true : cancelResult));
+      try {
+        dlg.showModal();
+      } catch (err) {
+        // <dialog> が使えない・開けないときは、ブラウザ標準のものに戻す（処理を止めないため）
+        console.debug("[AppDialog] showModal できないため標準のダイアログを使います", err);
+        dlg.remove();
+        done = true;
+        const w = doc.defaultView || window;
+        if (kind === "alert") { w.alert(message); resolve(true); }
+        else if (kind === "confirm") resolve(w.confirm(message));
+        else resolve(w.prompt(message, value));
+        return;
+      }
+      if (input) { input.focus(); input.select(); }
+      else ok.focus();
+    });
+  }
+}
+
 // ComfyUI がワークフローを受け付けない・実行に失敗したときのエラー（不足データの案内を出す）
 class ComfyWorkflowError extends UserError {
   constructor(message, missing = []) {
@@ -6018,7 +6157,7 @@ class SettingsStore {
         for (const key of USER_SETTINGS.transientUiKeys) delete parsed.ui?.[key];
         if (parsed && parsed.version === USER_SETTINGS.settingsVersion) return this.addMissingDefaults({ ...this.defaults(), ...parsed, defaultsRevision: parsed.defaultsRevision || 0 });
       }
-    } catch {}
+    } catch (e) { console.debug('[Stillmotion] SettingsStore.js: 無視したエラー', e); }
     this.fresh = true; // このブラウザに設定がまだない（初めて開いた）
     return this.defaults();
   }
@@ -6143,7 +6282,7 @@ class PngMetadataReader {
     } else if (typeof chunks.prompt === "string") {
       try {
         Object.assign(meta, SdPromptParser.parseComfy(JSON.parse(chunks.prompt)), { format: "comfyui" });
-      } catch {}
+      } catch (e) { console.debug('[Stillmotion] PngMetadataReader.js: 無視したエラー', e); }
     }
     meta.cleanPrompt = SdPromptParser.clean(meta.prompt);
     return meta;
@@ -6689,17 +6828,17 @@ class SdWebUiClient {
 
   // 動画を作る前に、SD のモデルを VRAM から外す（同じ GPU で動画を作るため）
   unload() {
-    return fetch(`${this.base}/sdapi/v1/unload-checkpoint`, { method: "POST" }).catch(() => {});
+    return fetch(`${this.base}/sdapi/v1/unload-checkpoint`, { method: "POST" }).catch((e) => { console.debug('[Stillmotion] SdWebUiClient.js: 無視したエラー', e); });
   }
 
   // 画像を作る前に、モデルを VRAM に戻す。前に unload-checkpoint で外したままだと、選んでいるモデルと同じ名前を
   // 指定しても WebUI は読み込み直さず、「'NoneType' object is not callable」（500）になるため
   prepare() {
-    return fetch(`${this.base}/sdapi/v1/reload-checkpoint`, { method: "POST" }).catch(() => {});
+    return fetch(`${this.base}/sdapi/v1/reload-checkpoint`, { method: "POST" }).catch((e) => { console.debug('[Stillmotion] SdWebUiClient.js: 無視したエラー', e); });
   }
 
   interrupt() {
-    return fetch(`${this.base}/sdapi/v1/interrupt`, { method: "POST" }).catch(() => {});
+    return fetch(`${this.base}/sdapi/v1/interrupt`, { method: "POST" }).catch((e) => { console.debug('[Stillmotion] SdWebUiClient.js: 無視したエラー', e); });
   }
 }
 
@@ -6718,7 +6857,7 @@ class SdComfyClient {
       const spec = info.required?.[key] || info.optional?.[key];
       if (Array.isArray(spec?.[0])) return spec[0];
       if (Array.isArray(spec?.[1]?.options)) return spec[1].options;
-    } catch {}
+    } catch (e) { console.debug('[Stillmotion] SdComfyClient.js: 無視したエラー', e); }
     return [];
   }
 
@@ -6833,11 +6972,11 @@ class SdComfyClient {
   }
 
   unload() {
-    return fetch(`${this.base}/free`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ unload_models: true, free_memory: true }) }).catch(() => {});
+    return fetch(`${this.base}/free`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ unload_models: true, free_memory: true }) }).catch((e) => { console.debug('[Stillmotion] SdComfyClient.js: 無視したエラー', e); });
   }
 
   interrupt() {
-    return fetch(`${this.base}/interrupt`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(this.current ? { prompt_id: this.current } : {}) }).catch(() => {});
+    return fetch(`${this.base}/interrupt`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(this.current ? { prompt_id: this.current } : {}) }).catch((e) => { console.debug('[Stillmotion] SdComfyClient.js: 無視したエラー', e); });
   }
 }
 
@@ -7375,7 +7514,7 @@ class ComfyClient {
         const spec = info[group]?.[key];
         if (Array.isArray(spec) && spec[1] && typeof spec[1] === "object") return spec[1];
       }
-    } catch {}
+    } catch (e) { console.debug('[Stillmotion] ComfyClient.js: 無視したエラー', e); }
     return {};
   }
 
@@ -7561,11 +7700,11 @@ class ComfyClient {
           const msg = JSON.parse(ev.data);
           if (msg.type === "progress" && (!msg.data.prompt_id || msg.data.prompt_id === promptId)) onProgress(msg.data.value, msg.data.max);
           if ((msg.type === "execution_start" || msg.type === "executing") && msg.data?.prompt_id === promptId) onStart();
-        } catch {}
+        } catch (e) { console.debug('[Stillmotion] ComfyClient.js: 無視したエラー', e); }
       });
       socket.addEventListener("error", () => {});
-    } catch {}
-    return () => { try { socket?.close(); } catch {} };
+    } catch (e) { console.debug('[Stillmotion] ComfyClient.js: 無視したエラー', e); }
+    return () => { try { socket?.close(); } catch (e) { console.debug('[Stillmotion] ComfyClient.js: 無視したエラー', e); } };
   }
 
   async waitFor(promptId, signal, onTick) {
@@ -7615,14 +7754,14 @@ class ComfyClient {
 
   async cancel(promptId) {
     await fetch(`${this.base}/queue`, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ delete: [promptId] }) }).catch(() => {});
+      body: JSON.stringify({ delete: [promptId] }) }).catch((e) => { console.debug('[Stillmotion] ComfyClient.js: 無視したエラー', e); });
     await fetch(`${this.base}/interrupt`, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt_id: promptId }) }).catch(() => {});
+      body: JSON.stringify({ prompt_id: promptId }) }).catch((e) => { console.debug('[Stillmotion] ComfyClient.js: 無視したエラー', e); });
   }
 
   freeMemory() {
     return fetch(`${this.base}/free`, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ unload_models: true, free_memory: true }) }).catch(() => {});
+      body: JSON.stringify({ unload_models: true, free_memory: true }) }).catch((e) => { console.debug('[Stillmotion] ComfyClient.js: 無視したエラー', e); });
   }
 }
 
@@ -8287,7 +8426,7 @@ class OutputTrash {
         const root = await OutputTrash.dirOf(this.handle, base, false);
         const dir = await OutputTrash.dirOf(root, sub, false);
         return { base, root, dir, file: await dir.getFileHandle(file.filename) };
-      } catch {}
+      } catch (e) { console.debug('[Still] OutputTrash.js: 無視したエラー', e); }
     }
     return null;
   }
@@ -8309,7 +8448,7 @@ class OutputTrash {
       const destName = await OutputTrash.freeName(dest, file.filename);
       let moved = false;
       if (typeof found.file.move === "function") {
-        try { await found.file.move(dest, destName); moved = true; } catch {}
+        try { await found.file.move(dest, destName); moved = true; } catch (e) { console.debug('[Still] OutputTrash.js: 無視したエラー', e); }
       }
       if (!moved) {
         const out = await dest.getFileHandle(destName, { create: true });
@@ -8544,7 +8683,7 @@ class Materials {
           const img = await this.loadImage(url);
           urls.push(this.drawTo(img, img.naturalWidth, img.naturalHeight, cfg.llmImageSide));
           labels.push(tags.get(i.id).tag);
-        } catch {} finally { URL.revokeObjectURL(url); }
+        } catch (e) { console.debug('[Stillmotion] Materials.js: 無視したエラー', e); } finally { URL.revokeObjectURL(url); }
       } else if (i.kind === "video" && i.frame) {
         urls.push(i.frame);
         labels.push(`a frame from ${tags.get(i.id).tag}`);
@@ -8645,7 +8784,7 @@ class Materials {
         }
         p += size;
       }
-    } catch {}
+    } catch (e) { console.debug('[Stillmotion] Materials.js: 無視したエラー', e); }
     return null;
   }
 
@@ -9594,7 +9733,7 @@ class MainView {
       const url = this.store.video?.comfyUrl;
       if (url && !this.jobs?.some((j) => j.state === "running")) {
         await fetch(`${url.replace(/\/+$/, "")}/free`, { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ unload_models: true, free_memory: true }) }).catch(() => {});
+          body: JSON.stringify({ unload_models: true, free_memory: true }) }).catch((e) => { console.debug('[Stillmotion] MainView.js: 無視したエラー', e); });
       }
     };
     this.statusBar = statusBar;
@@ -11601,8 +11740,8 @@ class MainViewModeAndMaterials {
       container: list, item: ".mat-card", handle: ".drag-grip", id: (card) => card.dataset.id, onEnd: (ids) => this.sortMaterials(ids),
     }));
     this.view.on(dlg, "click", (e) => { if (e.target === dlg) dlg.close(); });
-    this.view.on($("mat-clear"), "click", () => {
-      if (this.view.materialItems.length && confirm(USER_SETTINGS.messages.materialsClearConfirm)) this.setMaterials([]);
+    this.view.on($("mat-clear"), "click", async () => {
+      if (this.view.materialItems.length && await AppDialog.confirm(USER_SETTINGS.messages.materialsClearConfirm, { danger: true })) this.setMaterials([]);
     });
     PanelWindow.queryAll("#flow-mode button").forEach((b) => this.view.on(b, "click", () => this.setFlow(b.dataset.flow)));
     Materials.load().then((items) => {
@@ -13063,7 +13202,7 @@ class MainViewLongPanel {
       const rect = video.getBoundingClientRect();
       if (e.clientY > rect.bottom - USER_SETTINGS.videoControlsHeight) return;
       e.preventDefault();
-      if (video.paused) video.play().catch(() => {}); else video.pause();
+      if (video.paused) video.play().catch((e) => { console.debug('[Stillmotion] MainViewLongPanel.js: 無視したエラー', e); }); else video.pause();
     });
   }
 
@@ -13098,7 +13237,7 @@ class MainViewLongPanel {
   }
 
   // 区間の長さの並びを当てはめる（書いてある指示・内容と作った動画は、同じ番号の区間に残す）
-  applyLongLayout(lengths) {
+  async applyLongLayout(lengths) {
     const m = USER_SETTINGS.long.messages;
     const segs = this.view.longSegs;
     const n = segs.length;
@@ -13113,7 +13252,7 @@ class MainViewLongPanel {
       if (videos) words.push(m.lostVideos.replace("{n}", videos));
       const keys = segs.slice(L + 1).filter((g) => g.key).length + (oldFinal?.key ? 1 : 0);
       if (keys) words.push(m.lostKeys.replace("{n}", keys));
-      if (words.length && !confirm(m.shrinkConfirm.replace("{range}", L + 1 === n ? `区間${n}` : `区間${L + 1}〜${n}`).replace("{what}", words.join("・")))) {
+      if (words.length && !(await AppDialog.confirm(m.shrinkConfirm.replace("{range}", L + 1 === n ? `区間${n}` : `区間${L + 1}〜${n}`).replace("{what}", words.join("・")), { danger: true }))) {
         this.fillLongControls();
         return;
       }
@@ -13216,8 +13355,8 @@ class MainViewLongPanel {
     const state = el("span", "long-state");
     const del = el("button", "long-del", "消す");
     del.type = "button";
-    this.view.on(del, "click", () => {
-      if (!confirm(m.removeConfirm.replace("{k}", i + 1))) return;
+    this.view.on(del, "click", async () => {
+      if (!(await AppDialog.confirm(m.removeConfirm.replace("{k}", i + 1), { danger: true }))) return;
       if (this.view.longSegs.length <= 1) return;
       this.view.longSegs.splice(i, 1);
       this.syncLongControls();
@@ -13272,7 +13411,7 @@ class MainViewLongPanel {
     if (!job?.url) return;
     let video = thumb.querySelector("video");
     if (video && video.dataset.url === job.url) {
-      if (video.paused) video.play().catch(() => {}); else video.pause();
+      if (video.paused) video.play().catch((e) => { console.debug('[Stillmotion] MainViewLongPanel.js: 無視したエラー', e); }); else video.pause();
       return;
     }
     // ほかの区間で再生中の動画は止めて、サムネイルに戻す
@@ -13290,7 +13429,7 @@ class MainViewLongPanel {
     video.addEventListener("play", () => { mark.textContent = "押すと一時停止"; });
     video.addEventListener("ended", () => this.stopThumbVideo(video));
     thumb.append(video, mark);
-    video.play().catch(() => {});
+    video.play().catch((e) => { console.debug('[Stillmotion] MainViewLongPanel.js: 無視したエラー', e); });
     this.view.showLongPrompt(job);
     this.view.status(USER_SETTINGS.long.messages.segPlaying.replace("{k}", seg.job.segment ? seg.job.segment.index + 1 : this.view.longSegs.indexOf(seg) + 1));
   }
@@ -14055,7 +14194,7 @@ class MainViewLongRun {
     const url = this.view.store.video?.comfyUrl;
     if (!url || this.view.jobs?.some((j) => this.view.isPending(j) && j.state === "running")) return;
     await fetch(`${url.replace(/\/+$/, "")}/free`, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ unload_models: true, free_memory: true }) }).catch(() => {});
+      body: JSON.stringify({ unload_models: true, free_memory: true }) }).catch((e) => { console.debug('[Stillmotion] MainViewLongRun.js: 無視したエラー', e); });
   }
 }
 
@@ -14489,7 +14628,7 @@ class MainViewLongJoin {
     this.view.selectJob(this.view.playlist.jobs[i], true);
     const video = $("video");
     video.loop = false;
-    video.play().catch(() => {});
+    video.play().catch((e) => { console.debug('[Stillmotion] MainViewLongJoin.js: 無視したエラー', e); });
   }
 
   onVideoEnded() {
@@ -14605,7 +14744,7 @@ class MainViewLongJoin {
         signal.removeEventListener("abort", abort);
         if (this.view.ffmpeg) {
           ff.off("log", onLog);
-          for (const name of [...names, "out.mp4"]) await ff.deleteFile(name).catch(() => {});
+          for (const name of [...names, "out.mp4"]) await ff.deleteFile(name).catch((e) => { console.debug('[Stillmotion] MainViewLongJoin.js: 無視したエラー', e); });
         }
       }
     }
@@ -14960,7 +15099,7 @@ class MainViewState {
         if (job.state === "running" && !job.memoryChecked && ++ticks % 5 === 0) this.checkMemory(job);
       });
       job.finishedAt = Date.now();
-      if (!job.memoryChecked) await this.checkMemory(job).catch(() => {});
+      if (!job.memoryChecked) await this.checkMemory(job).catch((e) => { console.debug('[Stillmotion] MainViewState.js: 無視したエラー', e); });
       this.setJob(job, { note: m.downloading });
       const raw = await comfy.fetchVideo(info);
       job.filename = info.filename;
@@ -14981,7 +15120,7 @@ class MainViewState {
     } finally {
       stopWatch();
       // 中止したときも、そこまでのログから VRAM の様子を記録する
-      if (!job.memoryChecked) this.checkMemory(job).catch(() => {});
+      if (!job.memoryChecked) this.checkMemory(job).catch((e) => { console.debug('[Stillmotion] MainViewState.js: 無視したエラー', e); });
     }
   }
 
@@ -15350,12 +15489,12 @@ class MainViewState {
       const video = $("video");
       // プレビュー中の動画のサムネイルをもう一度押したときは、再生・一時停止を切り替える
       if (thumb.contains(e.target) && job.url && this.view.selectedJob === job && !this.view.playlist) {
-        if (video.paused) video.play().catch(() => {}); else video.pause();
+        if (video.paused) video.play().catch((e) => { console.debug('[Stillmotion] MainViewState.js: 無視したエラー', e); }); else video.pause();
         return;
       }
       this.selectJob(job);
       this.view.restoreJob(job);
-      if (thumb.contains(e.target) && job.url) video.play().catch(() => {});
+      if (thumb.contains(e.target) && job.url) video.play().catch((e) => { console.debug('[Stillmotion] MainViewState.js: 無視したエラー', e); });
     });
     // 削除・中止ボタンはサムネイルの右上に重ねる（サムネイル自体がボタンなので、中には入れず兄弟に置く）
     const act = el("button", "job-act");
@@ -16129,7 +16268,7 @@ class MainViewVoice {
       this.setVoiceStatus([m.done, ...warnings].join("\n"), warnings.length ? "" : "ok");
     } catch (err) {
       const aborted = err.name === "AbortError" || signal.aborted;
-      if (aborted && job.id) client.cancel(job.id).catch(() => {});
+      if (aborted && job.id) client.cancel(job.id).catch((e) => { console.debug('[Stillmotion] MainViewVoice.js: 無視したエラー', e); });
       this.setVoiceStatus(aborted ? m.cancelled : describeError(err, "Irodori Bridge"), aborted ? "" : "err");
     } finally {
       this.voiceJob = null;
@@ -16204,12 +16343,12 @@ class MainViewVoice {
     const video = this.view.store.video;
     if (!video?.freeVram || !video.comfyUrl || this.view.jobs.some((j) => ["preparing", "queued", "running"].includes(j.state))) return;
     await fetch(`${video.comfyUrl.replace(/\/+$/, "")}/free`, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ unload_models: true, free_memory: true }), signal: AbortSignal.timeout(USER_SETTINGS.probeTimeoutMs) }).catch(() => {});
+      body: JSON.stringify({ unload_models: true, free_memory: true }), signal: AbortSignal.timeout(USER_SETTINGS.probeTimeoutMs) }).catch((e) => { console.debug('[Stillmotion] MainViewVoice.js: 無視したエラー', e); });
   }
 
   async voiceBeforeVideo() {
     if (!this.voiceReachable || !this.voiceConfig().unloadBeforeVideo) return;
-    await this.voiceClient().unload().catch(() => {});
+    await this.voiceClient().unload().catch((e) => { console.debug('[Stillmotion] MainViewVoice.js: 無視したエラー', e); });
   }
 }
 
@@ -16229,7 +16368,7 @@ class MainViewPrecheck {
     this.view.on($("precheck-close"), "click", () => { $("precheck-help").hidden = true; });
     this.view.on($("precheck-recheck"), "click", () => this.recheckWorkflow());
     this.view.on($("precheck-copy"), "click", () => {
-      navigator.clipboard?.writeText(this.precheckText || "").then(() => this.view.status(p.copied)).catch(() => {});
+      navigator.clipboard?.writeText(this.precheckText || "").then(() => this.view.status(p.copied)).catch((e) => { console.debug('[Stillmotion] MainViewPrecheck.js: 無視したエラー', e); });
     });
   }
 
@@ -16670,7 +16809,7 @@ class SettingsView {
       { type: "application/json" }), `${USER_SETTINGS.fileNamePrefix}settings_${timestamp()}.json`));
     this.on($("import-settings"), "change", (e) => e.target.files[0] && this.importSettings(e.target.files[0]));
     this.on($("reset-settings"), "click", async () => {
-      if (!confirm(USER_SETTINGS.messages.resetConfirm)) return;
+      if (!(await AppDialog.confirm(USER_SETTINGS.messages.resetConfirm, { danger: true }))) return;
       $("reset-settings").disabled = true;
       setMsg($("backup-msg"), USER_SETTINGS.messages.clearing);
       await this.onClearAll();
