@@ -1682,12 +1682,12 @@ dialog.app-dlg::backdrop { background: var(--backdrop, rgba(0, 0, 0, .5)); }
               <ol>
                 <li><a href="https://git-scm.com/download/win" target="_blank" rel="noopener">Git</a> をインストールします（設定はそのままで大丈夫です）。</li>
                 <li>PowerShell を開き、<code>powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"</code> を貼り付けて Enter を押し、uv を入れます。終わったら PowerShell を開き直します。</li>
-                <li>次を1行ずつ実行します: <code>cd D:\</code> → <code>git clone https://github.com/Aratako/Irodori-TTS.git</code> → <code>cd Irodori-TTS</code> → <code>uv sync --extra cu128</code>。<code>D:\Irodori-TTS\.venv</code> ができれば完了です（数分〜十数分かかります）。</li>
+                <li>次を1行ずつ実行します: <code>cd <span data-irodori-parent>D:\</span></code> → <code>git clone https://github.com/Aratako/Irodori-TTS.git</code> → <code>cd Irodori-TTS</code> → <code>uv sync --extra cu128</code>。<code><span data-irodori-folder>D:\Irodori-TTS</span>\.venv</code> ができれば完了です（数分〜十数分かかります）。</li>
               </ol>
             </li>
-            <li>上のボタンでダウンロードした ZIP を展開し、<code>irodori_bridge.py</code> と <code>Irodori Bridge起動.bat</code> を Irodori-TTS のフォルダ（例: <code>D:\Irodori-TTS</code>）の<strong>直下</strong>に置きます。直下に置かないと動きません。別の場所から起動したいときは、BAT は動かさずにショートカットを作ります。</li>
+            <li>上のボタンでダウンロードした ZIP を展開し、<code>irodori_bridge.py</code> と <code>Irodori Bridge起動.bat</code> を Irodori-TTS のフォルダ（例: <code data-irodori-folder>D:\Irodori-TTS</code>）の<strong>直下</strong>に置きます。直下に置かないと動きません。別の場所から起動したいときは、BAT は動かさずにショートカットを作ります。</li>
             <li><code>Irodori Bridge起動.bat</code> をダブルクリックし、「準備完了です」と出れば完了です。ブラウザで <code>http://127.0.0.1:8791/health</code> を開き、<code>"ok": true</code> と出ることでも確かめられます。Irodori-TTS の画面（Gradio）は起動しなくてかまいません（同時に起動すると VRAM を取り合います）。</li>
-            <li>「素材から動画」→「素材」→「セリフの音声を作る（Irodori-TTS）」を開き、「接続OK」と出れば使えます。最初の1回は、モデル（約 3.3GB）のダウンロードと読み込みに数分かかります。作った音声は Irodori-TTS の画面と同じ <code>D:\Irodori-TTS\gradio_outputs</code> に保存され、新しい 10 件がこのページに一覧で出ます。</li>
+            <li>「素材から動画」→「素材」→「セリフの音声を作る（Irodori-TTS）」を開き、「接続OK」と出れば使えます。最初の1回は、モデル（約 3.3GB）のダウンロードと読み込みに数分かかります。作った音声は Irodori-TTS の画面と同じ <code><span data-irodori-folder>D:\Irodori-TTS</span>\gradio_outputs</code> に保存され、新しい 10 件がこのページに一覧で出ます。</li>
             <li>学習済みのカセット（<code>*.speaker.safetensors</code>）を使うときは、「声の指定」を「カセット」にして、ファイルを枠にドロップ（またはクリックして選択）します。一度使ったカセットは、このブラウザが覚えています。</li>
           </ol>
         </li>
@@ -1891,6 +1891,7 @@ dialog.app-dlg::backdrop { background: var(--backdrop, rgba(0, 0, 0, .5)); }
       <div class="card">
         <h4 class="card-title"><span class="num">1</span>接続先</h4>
         <label class="field">Irodori Bridge の URL<input type="url" id="voice-url" spellcheck="false"></label>
+        <label class="field">Irodori-TTS のフォルダ（「はじめに」の手順に出す場所。空にすると初期値）<input type="text" id="voice-folder" spellcheck="false"></label>
         <div class="row"><button id="voice-test">接続テスト</button><span class="msg" id="voice-msg"></span></div>
         <label class="check voice-unload-check"><input type="checkbox" id="voice-unload"> 動画を作る前に、音声AIのモデルを外して VRAM を空ける（おすすめ）</label>
         <p class="note">音声AIと動画AI（ComfyUI）は同じ GPU を使います。セリフの音声を先に作ってから動画を作ると、取り合いにならず速く済みます。音声を作るときは、動画AIの設定で「生成後に ComfyUI のGPUメモリを解放する」がオンなら、先に ComfyUI のモデルを外します。</p>
@@ -3379,10 +3380,12 @@ Write the result in natural Japanese only, in exactly this form and nothing else
       comfy: { label: "ComfyUI", url: "http://127.0.0.1:8188", corsNote: "このページからつなぐには、ComfyUI にカスタムノード web-app-cors（ComfyUI 用）を入れて起動し直してください（「はじめに」からダウンロードできます。起動オプションの --enable-cors-header は外します）。" },
     },
     defaultBackend: "a1111",
+    // ComfyUI でキー画像を作るときの保存ファイル名の先頭（ComfyUI の output フォルダに保存される）
+    comfyFilePrefix: "stillmotion_key",
   },
 
   // 数値の入力（スライダー＋ステッパー）: 押し続けたときのくり返し（ミリ秒）
-  numberControl: { repeatDelayMs: 400, repeatMs: 70 },
+  numberControl: { repeatDelayMs: 400, repeatMs: 70, includeRanges: true },
 
   // ===== 長い動画 =====
   // 区間ごとに動画を作り、前の区間の最後のフレームを次の区間の最初のフレームにしてつなぐ。
@@ -3970,7 +3973,7 @@ class Jobs:
         spec = job["spec"]
         irodori = self.irodori
         if not irodori.ok:
-            raise ApiError(500, "model_load_failed", f"Irodori-TTS を読み込めません（{irodori.error}）。D:\\\\Irodori-TTS の直下に置いて起動したか確認してください。")
+            raise ApiError(500, "model_load_failed", f"Irodori-TTS を読み込めません（{irodori.error}）。このファイルを Irodori-TTS のフォルダの直下に置いて起動したか確認してください（いまの場所: {ROOT}）。")
         checkpoint = spec["checkpoint"]
         reload_needed = self.loaded_checkpoint != checkpoint
         self.set_job(job, note="モデルを読み込み中（初回は数分かかります）" if reload_needed else "生成中")
@@ -4412,7 +4415,7 @@ def main():
         log(f"Irodori-TTS: OK  device: {app.irodori.device_name}  precision: {args.precision}")
     else:
         log(f"Irodori-TTS を読み込めません: {app.irodori.error}")
-        log("このファイルを D:\\\\Irodori-TTS の直下に置き、Irodori-TTS の .venv の Python で起動してください。")
+        log(f"このファイルを Irodori-TTS のフォルダ（例: D:\\\\Irodori-TTS）の直下に置き、Irodori-TTS の .venv の Python で起動してください（いまの場所: {ROOT}）。")
     log(f"カセット置き場: {CASSETTE_DIR}（{len(list_cassettes())} 個）")
     log(f"作った音声の保存先: {OUTPUT_DIR}")
     log(f"確認: ブラウザで http://{HOST}:{args.port}/health を開き、\\"ok\\": true と出れば準備完了です。止めるときはこの画面を閉じます。")
@@ -4433,7 +4436,8 @@ if __name__ == "__main__":
   // ===== セリフの音声（Irodori-TTS を Irodori Bridge 経由で使う） =====
   voice: {
     defaults: {
-      bridgeUrl: "http://127.0.0.1:8791", unloadBeforeVideo: true, mode: "caption", caption: "", cassette: "",
+      // irodoriFolder は「はじめに」の手順に出す Irodori-TTS のフォルダ（設定の「音声AI」で変えられる）
+      bridgeUrl: "http://127.0.0.1:8791", irodoriFolder: "D:\\Irodori-TTS", unloadBeforeVideo: true, mode: "caption", caption: "", cassette: "",
       checkpoint: "Aratako/Irodori-TTS-v4.1-Small", seed: "", numSteps: "", durationScale: 1, lengthCheck: false,
     },
     modes: [
@@ -5641,6 +5645,7 @@ Tips for better results:
       comfy: "web-app-cors_ComfyUI.zip を保存しました。ComfyUI の custom_nodes フォルダに展開し、前の版の novel_cors を削除して、起動オプションの --enable-cors-header を外し、停止→起動し直してください。",
       a1111: "web-app-cors_WebUI.zip を保存しました。WebUI の extensions フォルダに展開し、前の版の stillmange-cors を削除して、停止→起動し直してください。",
     },
+    probeError: "接続はできましたが、エラー（{status}）が返りました。URL（ポート番号）が正しいか確認してください。",
     probeDown: "接続できません。起動しているか、URLが正しいか確認してください。ブラウザの「ローカルネットワークへのアクセス」の許可も確認してください。",
     llmNotFound: "文章AIのサーバーが見つかりません。サーバーを起動し、CORSを有効にしてから、もう一度押してください。",
     llmAutoAdded: "起動中の文章AI「{name}」（{url}）を見つけたので、接続先に追加しました。",
@@ -5925,13 +5930,17 @@ function describeError(err, who) {
   return `${who}: ${err.message}`;
 }
 
-// ===== NETWORK =====
+// ===== NETWORK（接続の確認。Still アプリ共通） =====
+// probe(url) は "ok"（つながった）/ "error"（つながったがエラーが返った。番号は Net.lastStatus）/ "cors"（動いているが、このページからの接続が許可されていない）/ "down"（つながらない）を返す。
+// message(state, line) はその説明。USER_SETTINGS.messages の probeOk / probeCors / probeDown / probeError を使う。
+// probeCorsFile があるアプリ（Stillmange）では、file:// で開いているとき、起動オプションの行（line。省略すると corsLine()）を入れた説明を出す。
 class Net {
   static async probe(url) {
     const timeout = USER_SETTINGS.probeTimeoutMs;
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
-      return res.ok ? "ok" : "down";
+      Net.lastStatus = res.status;
+      return res.ok ? "ok" : "error";
     } catch {
       try {
         await fetch(url, { mode: "no-cors", signal: AbortSignal.timeout(timeout) });
@@ -5942,9 +5951,30 @@ class Net {
     }
   }
 
-  static probeMessage(state) {
+  // このページのオリジン（file:// で開いているときは null）
+  static pageOrigin() {
+    return location.protocol.startsWith("http") ? location.origin : null;
+  }
+
+  // 画像AIの起動オプションのうち、このページからの接続を許可する部分（USER_SETTINGS.backends[backend].cors / corsAny）
+  static corsLine(backend = USER_SETTINGS.defaultBackend) {
+    const b = USER_SETTINGS.backends?.[backend];
+    if (!b) return "";
+    const origin = this.pageOrigin();
+    return origin ? Net.fill(b.cors, { origin }) : b.corsAny;
+  }
+
+  static message(state, line) {
     const m = USER_SETTINGS.messages;
-    return { ok: m.probeOk, cors: m.probeCors, down: m.probeDown }[state];
+    const origin = this.pageOrigin();
+    const cors = !origin && m.probeCorsFile
+      ? Net.fill(m.probeCorsFile, { line: line ?? this.corsLine() })
+      : Net.fill(m.probeCors, { origin: origin || "file://" });
+    return { ok: m.probeOk, cors, down: m.probeDown, error: Net.fill(m.probeError, { status: Net.lastStatus || "?" }) }[state];
+  }
+
+  static fill(text, vars) {
+    return String(text ?? "").replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
   }
 }
 
@@ -6000,21 +6030,30 @@ class ZipWriter {
   }
 }
 
-// ===== CORS EXTENSIONS FOR COMFYUI / SD WEBUI (DOWNLOAD) =====
+// ===== CORS EXTENSIONS FOR SD WEBUI / COMFYUI（web-app-cors の ZIP を作ってダウンロード。Still アプリ共通） =====
+// 設定は USER_SETTINGS.corsExtensions[backend]（folder / file / zipName / source / readme / pingPath / defaultOrigins）。
+// 接続を許可するオリジンは「このページのオリジン」＋ defaultOrigins（無ければ USER_SETTINGS.pagesOrigin）。
+// 画像AIの URL の初期値は USER_SETTINGS.backends[backend].url。無いアプリ（Stillmotion）は defaultComfyUrl / sd.backends を使う。
 class CorsExtension {
-  static origins() {
-    const page = location.protocol.startsWith("http") ? location.origin : null;
-    return [...new Set([...(page ? [page] : []), USER_SETTINGS.pagesOrigin])];
+  static origins(backend) {
+    const cfg = USER_SETTINGS.corsExtensions[backend];
+    const page = Net.pageOrigin();
+    return [...new Set([...(page ? [page] : []), ...(cfg?.defaultOrigins || [USER_SETTINGS.pagesOrigin])])];
+  }
+
+  static defaultUrl(backend) {
+    if (USER_SETTINGS.backends?.[backend]) return USER_SETTINGS.backends[backend].url;
+    if (backend === "comfy" && USER_SETTINGS.defaultComfyUrl) return USER_SETTINGS.defaultComfyUrl;
+    return USER_SETTINGS.sd?.backends?.[backend]?.url || "";
   }
 
   static pingUrl(backend, baseUrl) {
-    const fallback = backend === "comfy" ? USER_SETTINGS.defaultComfyUrl : USER_SETTINGS.sd.backends[backend].url;
-    return `${String(baseUrl || fallback).replace(/\/+$/, "")}${USER_SETTINGS.corsExtensions[backend].pingPath}`;
+    return `${String(baseUrl || this.defaultUrl(backend)).replace(/\/+$/, "")}${USER_SETTINGS.corsExtensions[backend].pingPath}`;
   }
 
   static zip(backend) {
     const cfg = USER_SETTINGS.corsExtensions[backend];
-    const origins = this.origins();
+    const origins = this.origins(backend);
     const source = cfg.source.replace("__ORIGINS__", origins.map((o) => `    ${JSON.stringify(o)},`).join("\n"));
     const readme = cfg.readme.replace("__ORIGINS_TEXT__", origins.join(" / ")).replace(/\n/g, "\r\n");
     return ZipWriter.build([
@@ -6025,6 +6064,16 @@ class CorsExtension {
 
   static download(backend) {
     downloadBlob(this.zip(backend), USER_SETTINGS.corsExtensions[backend].zipName);
+  }
+
+  // 拡張機能が入っていれば { version, server } を、入っていなければ null を返す
+  static async ping(backend, baseUrl) {
+    try {
+      const res = await fetch(this.pingUrl(backend, baseUrl), { signal: AbortSignal.timeout(USER_SETTINGS.probeTimeoutMs) });
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -6940,7 +6989,7 @@ class SdComfyClient {
       },
     };
     g["10"] = { class_type: "VAEDecode", inputs: { samples: ["6", 0], vae } };
-    g["11"] = { class_type: "SaveImage", inputs: { images: ["10", 0], filename_prefix: "stillmotion_key" } };
+    g["11"] = { class_type: "SaveImage", inputs: { images: ["10", 0], filename_prefix: USER_SETTINGS.sd.comfyFilePrefix } };
     const res = await fetch(`${this.base}/prompt`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: g }), signal });
     if (!res.ok) throw new Error(`ComfyUI が画像のワークフローを受け付けませんでした（${res.status}）: ${(await res.text()).slice(0, 400)}`);
     const promptId = (await res.json()).prompt_id;
@@ -6980,19 +7029,28 @@ class SdComfyClient {
   }
 }
 
-// ===== IRODORI BRIDGE (TTS) =====
-class IrodoriClient {
-  static config(store) {
-    return { ...USER_SETTINGS.voice.defaults, ...(store.data.voice || {}) };
-  }
-
-  static save(store, patch) {
-    store.data.voice = { ...IrodoriClient.config(store), ...patch };
-    store.save();
-  }
-
+// ===== Irodori Bridge（音声AI）とのやりとりの土台（Stillmotion・Stillsheet 共通） =====
+// 各アプリの IrodoriClient はこれを継承し、使う窓口（/health・/jobs など）と待ち方を自分で持つ。
+// ここにあるのは、接続先の決め方と call()（タイムアウト・中止・エラーの扱い）だけ。
+// アプリごとに違うものは上書きする:
+//   static defaultUrl() … 接続先の初期値
+//   downError()        … つながらなかったときのエラー
+//   httpError(text)    … Irodori Bridge がエラーを返したときのエラー
+class IrodoriBase {
   constructor(url) {
-    this.base = String(url || USER_SETTINGS.voice.defaults.bridgeUrl).trim().replace(/\/+$/, "");
+    this.base = String(url || this.constructor.defaultUrl()).trim().replace(/\/+$/, "");
+  }
+
+  static defaultUrl() {
+    return USER_SETTINGS.voice.defaults.bridgeUrl;
+  }
+
+  downError() {
+    return new UserError(USER_SETTINGS.voice.messages.down.replace("{url}", this.base));
+  }
+
+  httpError(text) {
+    return new UserError(text);
   }
 
   async call(path, { method = "GET", body, signal, timeoutMs = USER_SETTINGS.probeTimeoutMs * 4, binary = false } = {}) {
@@ -7005,12 +7063,41 @@ class IrodoriClient {
       });
     } catch (err) {
       if (signal?.aborted) throw err;
-      throw new UserError(USER_SETTINGS.voice.messages.down.replace("{url}", this.base));
+      throw this.downError();
     }
     if (binary && res.ok) return res.blob();
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new UserError(data.error?.message || `Irodori Bridge: HTTP ${res.status}`);
+    if (!res.ok) throw this.httpError(data.error?.message || `Irodori Bridge: HTTP ${res.status}`);
     return data;
+  }
+
+  static fileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
+}
+// ===== IRODORI BRIDGE (TTS)（接続と call() は shared/js/IrodoriBase.js） =====
+class IrodoriClient extends IrodoriBase {
+  static config(store) {
+    return { ...USER_SETTINGS.voice.defaults, ...(store.data.voice || {}) };
+  }
+
+  static save(store, patch) {
+    store.data.voice = { ...IrodoriClient.config(store), ...patch };
+    store.save();
+  }
+
+  // 「はじめに」の手順に出す Irodori-TTS のフォルダ（と、その親のフォルダ）を、設定した場所に書き換える
+  static showFolder(store) {
+    const folder = String(IrodoriClient.config(store).irodoriFolder || USER_SETTINGS.voice.defaults.irodoriFolder).replace(/[\\/]+$/, "");
+    const parent = folder.includes("\\") || folder.includes("/") ? folder.replace(/[\\/][^\\/]*$/, "") : folder;
+    const parentText = /^[A-Za-z]:$/.test(parent) ? `${parent}\\` : parent;
+    PanelWindow.queryAll("[data-irodori-folder]").forEach((el) => { el.textContent = folder; });
+    PanelWindow.queryAll("[data-irodori-parent]").forEach((el) => { el.textContent = parentText; });
   }
 
   health(signal) { return this.call("/health", { signal, timeoutMs: USER_SETTINGS.probeTimeoutMs }); }
@@ -7052,15 +7139,6 @@ class IrodoriClient {
 
   static download() {
     downloadBlob(IrodoriClient.zip(), USER_SETTINGS.irodoriBridge.zipName);
-  }
-
-  static async fileToDataUrl(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(file);
-    });
   }
 }
 
@@ -7493,13 +7571,123 @@ class WorkflowCheck {
   }
 }
 
-// ===== COMFYUI CLIENT =====
-class ComfyClient {
+// ===== ComfyUI とのやりとりの土台（Still アプリ共通） =====
+// 各アプリの ComfyClient はこれを継承し、ワークフローの組み立てと結果の受け取り方だけを自分で持つ。
+// ここにあるのは、どのアプリでも同じ通信の部分だけ:
+//   inputList   … ノードの選択肢（モデル名の一覧など）を読む
+//   queue       … ワークフローを送って prompt_id を受け取る
+//   run         … 送ってから、終わるまで待つ（進み具合は onProgress(0〜1)）。終わった記録（history の1件）を onEntry に渡し、その戻り値を返す
+//   outputImages / view … 記録から画像の一覧を取り出す / 画像を受け取る
+//   watch / freeVram / restoreVram / interrupt
+// エラーの文面と種類はアプリごとに違うので、errorText(kind, vars) と fail(text) を上書きして変える。
+//   kind: "rejected"（{status}, {text}）/ "failed"（{err}）/ "noImage"
+class ComfyBase {
   constructor(url) {
-    this.base = url.replace(/\/+$/, "");
+    this.base = String(url || "").replace(/\/+$/, "");
     this.clientId = uid() + uid();
+    this.current = null;
   }
 
+  get probeUrl() { return `${this.base}/system_stats`; }
+
+  errorText(kind, vars = {}) {
+    if (kind === "rejected") return `ComfyUI がワークフローを受け付けませんでした（${vars.status}）: ${vars.text}`;
+    if (kind === "failed") return `ComfyUI の実行中にエラー: ${vars.err || "不明"}`;
+    return "画像が返ってきませんでした。";
+  }
+
+  fail(text) {
+    return new Error(text);
+  }
+
+  async inputList(classType, key) {
+    try {
+      const res = await fetch(`${this.base}/object_info/${encodeURIComponent(classType)}`, { signal: AbortSignal.timeout(USER_SETTINGS.listTimeoutMs) });
+      const info = (await res.json())[classType]?.input || {};
+      const spec = info.required?.[key] || info.optional?.[key];
+      if (Array.isArray(spec?.[0])) return spec[0];
+      if (Array.isArray(spec?.[1]?.options)) return spec[1].options;
+    } catch (e) { console.debug('[Still] ComfyBase.js: 無視したエラー', e); }
+    return [];
+  }
+
+  async queue(graph, signal) {
+    const res = await fetch(`${this.base}/prompt`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: graph, client_id: this.clientId }), signal,
+    });
+    if (!res.ok) throw this.fail(this.errorText("rejected", { status: res.status, text: (await res.text()).slice(0, 600) }));
+    return (await res.json()).prompt_id;
+  }
+
+  async run(graph, { signal, onProgress } = {}, onEntry) {
+    const promptId = await this.queue(graph, signal);
+    this.current = promptId;
+    const stop = this.watch(promptId, onProgress);
+    try {
+      for (;;) {
+        if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+        const hist = await (await fetch(`${this.base}/history/${promptId}`, { signal })).json();
+        const entry = hist[promptId];
+        if (entry) {
+          if (entry.status?.status_str === "error") {
+            const err = (entry.status.messages || []).find((m) => m[0] === "execution_error");
+            throw this.fail(this.errorText("failed", { err: err?.[1]?.exception_message || "" }));
+          }
+          return await onEntry(entry);
+        }
+        await sleep(USER_SETTINGS.pollIntervalMs);
+      }
+    } finally {
+      stop();
+      this.current = null;
+    }
+  }
+
+  // 記録の中の画像（outputOnly なら type が output のものだけ）。1枚も無ければエラー
+  outputImages(entry, { outputOnly = false } = {}) {
+    let images = Object.values(entry.outputs || {}).flatMap((o) => o.images || []);
+    if (outputOnly) images = images.filter((x) => (x.type || "output") === "output");
+    if (!images.length) throw this.fail(this.errorText("noImage"));
+    return images;
+  }
+
+  async view(info, signal) {
+    const q = new URLSearchParams({ filename: info.filename, subfolder: info.subfolder || "", type: info.type || "output" });
+    return (await fetch(`${this.base}/view?${q}`, { signal })).blob();
+  }
+
+  watch(promptId, onProgress) {
+    let socket;
+    try {
+      socket = new WebSocket(`${this.base.replace(/^http/, "ws")}/ws?clientId=${this.clientId}`);
+      socket.addEventListener("message", (ev) => {
+        if (typeof ev.data !== "string") return;
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === "progress" && (!msg.data.prompt_id || msg.data.prompt_id === promptId)) onProgress?.(msg.data.value / msg.data.max);
+        } catch (e) { console.debug('[Still] ComfyBase.js: 無視したエラー', e); }
+      });
+      socket.addEventListener("error", () => {});
+    } catch (e) { console.debug('[Still] ComfyBase.js: 無視したエラー', e); }
+    return () => { try { socket?.close(); } catch (e) { console.debug('[Still] ComfyBase.js: 無視したエラー', e); } };
+  }
+
+  freeVram() {
+    return fetch(`${this.base}/free`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ unload_models: true, free_memory: true }), signal: AbortSignal.timeout(USER_SETTINGS.listTimeoutMs) }).then((r) => r.ok).catch(() => false);
+  }
+
+  restoreVram() {
+    return Promise.resolve(true);
+  }
+
+  interrupt() {
+    const body = JSON.stringify(this.current ? { prompt_id: this.current } : {});
+    return fetch(`${this.base}/interrupt`, { method: "POST", headers: { "Content-Type": "application/json" }, body }).catch((e) => { console.debug('[Still] ComfyBase.js: 無視したエラー', e); });
+  }
+}
+// ===== COMFYUI CLIENT（動画用。接続先と clientId は shared/js/ComfyBase.js。動画の待ち方・取り消し方は独自なのでここに持つ） =====
+class ComfyClient extends ComfyBase {
   async stats() {
     const res = await fetch(`${this.base}/system_stats`, { signal: AbortSignal.timeout(USER_SETTINGS.probeTimeoutMs) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -8486,7 +8674,7 @@ class StatusBar {
     this.set(this.sdPill, "idle", "画像AI", "確認中");
     const state = await Net.probe(client.probeUrl);
     this.set(this.sdPill, state === "ok" ? "ok" : state === "cors" ? "warn" : "down", "画像AI", StatusBar.appText(client.label, state));
-    this.sdPill.title = `${client.label}（${client.base}）: ${Net.probeMessage(state)}`;
+    this.sdPill.title = `${client.label}（${client.base}）: ${Net.message(state)}`;
   }
 
   async refresh() {
@@ -8499,7 +8687,7 @@ class StatusBar {
       const app = LlmClient.displayName(llm);
       if (state === "ok" && !llm.model) this.set(this.llmPill, "warn", "文章AI", `${app}（モデル未選択）`);
       else this.set(this.llmPill, state === "ok" ? "ok" : state === "cors" ? "warn" : "down", "文章AI", StatusBar.appText(app, state));
-      this.llmPill.title = `${llm.baseUrl}${llm.model ? `\nモデル: ${llm.model}` : ""}\n${Net.probeMessage(state)}`;
+      this.llmPill.title = `${llm.baseUrl}${llm.model ? `\nモデル: ${llm.model}` : ""}\n${Net.message(state)}`;
     }
     const video = s.video;
     if (!video) {
@@ -8508,7 +8696,7 @@ class StatusBar {
       const state = await Net.probe(`${video.comfyUrl.replace(/\/+$/, "")}/system_stats`);
       if (state === "ok") this.onComfyOk?.(video.comfyUrl);
       this.set(this.comfyPill, state === "ok" ? "ok" : state === "cors" ? "warn" : "down", "動画AI", StatusBar.appText("ComfyUI", state));
-      this.comfyPill.title = `${video.comfyUrl}\nワークフロー: ${video.name}\n${Net.probeMessage(state)}`;
+      this.comfyPill.title = `${video.comfyUrl}\nワークフロー: ${video.name}\n${Net.message(state)}`;
     }
     this.refreshSd();
     const needsSetup = !llm || !llm.model || !video;
@@ -8518,7 +8706,7 @@ class StatusBar {
 
   // つながっていればアプリ名だけ、そうでなければアプリ名の後ろに状態を付ける
   static appText(app, state) {
-    return state === "ok" ? app : `${app}（${state === "cors" ? "接続が許可されていません" : "接続できません"}）`;
+    return state === "ok" ? app : `${app}（${state === "cors" ? "接続が許可されていません" : state === "error" ? `エラー ${Net.lastStatus}` : "接続できません"}）`;
   }
 
   // 左に種類（文章AI・画像AI・動画AI）、右に接続先のアプリ名
@@ -16487,12 +16675,20 @@ installParts(MainView, [
   MainViewRefFrame,
 ]);
 
-// ===== 数値の入力（スライダー＋ステッパー＋数値を押すと手入力。Stillmange と同じ） =====
-// ページ内の input[type=range] と input[type=number] をすべて置き換える（あとから追加された欄も）。
+// ===== 数値の入力（スライダー＋ステッパー＋数値を押すと手入力。Still アプリ共通） =====
+// ページ内の input[type=number]（設定によっては input[type=range] も）をすべて置き換える（あとから追加された欄も）。
 // 元の input は隠して残し、値の読み書きとイベント（input / change）はそのまま使えるようにする。
+// アプリごとの違いは USER_SETTINGS.numberControl で切り替える。
+//   repeatDelayMs / repeatMs … ＋−を押し続けたときに繰り返し始めるまでの時間と間隔
+//   includeRanges           … true なら input[type=range] も置き換え、data-slider-min / max が無い欄は min / max をスライダーの範囲にする
+//                              （Stillmange・Stillmotion は true、Stillframe・Stillsheet は false）
 class NumberControl {
+  static selector() {
+    return USER_SETTINGS.numberControl.includeRanges ? 'input[type="range"], input[type="number"]' : 'input[type="number"]';
+  }
+
   static watch(root) {
-    const sel = 'input[type="range"], input[type="number"]';
+    const sel = this.selector();
     root.querySelectorAll(sel).forEach((el) => this.enhance(el));
     const obs = new MutationObserver((list) => {
       for (const rec of list) for (const node of rec.addedNodes) {
@@ -16515,8 +16711,9 @@ class NumberControl {
     return t.includes(".") ? t.split(".")[1].length : 0;
   }
 
-  static make(tag, cls, attrs = {}) {
-    const el = document.createElement(tag);
+  // 置き換えた欄の要素は、欄と同じ document（別ウィンドウに出したパネルならそのウィンドウ）に作る
+  static make(doc, tag, cls, attrs = {}) {
+    const el = doc.createElement(tag);
     el.className = cls;
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
     return el;
@@ -16526,28 +16723,34 @@ class NumberControl {
     if (src.dataset.numctl || src.closest(".numctl")) return;
     src.dataset.numctl = "1";
     const cfg = USER_SETTINGS.numberControl;
-    const box = this.make("div", "numctl");
+    const fromMinMax = !!cfg.includeRanges;
+    const doc = src.ownerDocument;
+    const box = this.make(doc, "div", "numctl");
     src.replaceWith(box);
     src.classList.add("numctl-src");
     const label = src.getAttribute("aria-label") || "";
-    const minus = this.make("button", "numctl-step dec", { type: "button", "aria-label": `${label}を減らす` });
+    const minus = this.make(doc, "button", "numctl-step dec", { type: "button", "aria-label": label ? `${label}を減らす` : "減らす" });
     minus.textContent = "−";
-    const plus = this.make("button", "numctl-step inc", { type: "button", "aria-label": `${label}を増やす` });
+    const plus = this.make(doc, "button", "numctl-step inc", { type: "button", "aria-label": label ? `${label}を増やす` : "増やす" });
     plus.textContent = "+";
-    const range = this.make("input", "numctl-range", { type: "range", tabindex: "-1", "aria-hidden": "true" });
+    const range = this.make(doc, "input", "numctl-range", { type: "range", tabindex: "-1", "aria-hidden": "true" });
     range.dataset.numctl = "1";
-    const val = this.make("button", "numctl-val", { type: "button", title: "クリックして数値を入力" });
+    const val = this.make(doc, "button", "numctl-val", { type: "button", title: "クリックして数値を入力" });
     if (label) val.setAttribute("aria-label", `${label}（押すと入力できます）`);
     box.append(src, minus, range, plus, val);
 
     const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
     const read = () => proto.get.call(src);
-    const bounds = () => ({
-      min: this.num(src.getAttribute("min")), max: this.num(src.getAttribute("max")),
-      smin: this.num(src.dataset.sliderMin) ?? this.num(src.getAttribute("min")),
-      smax: this.num(src.dataset.sliderMax) ?? this.num(src.getAttribute("max")),
-      step: this.num(src.getAttribute("step")) || 1,
-    });
+    const bounds = () => {
+      const min = this.num(src.getAttribute("min"));
+      const max = this.num(src.getAttribute("max"));
+      return {
+        min, max,
+        smin: this.num(src.dataset.sliderMin) ?? (fromMinMax ? min : null),
+        smax: this.num(src.dataset.sliderMax) ?? (fromMinMax ? max : null),
+        step: this.num(src.getAttribute("step")) || 1,
+      };
+    };
     const sync = () => {
       const b = bounds();
       const v = this.num(read());
@@ -16583,14 +16786,26 @@ class NumberControl {
       const cur = this.num(read()) ?? this.num(String(src.placeholder || "").match(/-?\d+(\.\d+)?/)?.[0]) ?? b.smin ?? b.min ?? 0;
       commit(Math.round((cur + dir * b.step) / b.step) * b.step);
     };
+    const win = doc.defaultView || window;
     for (const [btn, dir] of [[minus, -1], [plus, 1]]) {
       let timer = null;
-      const stop = () => { clearTimeout(timer); clearInterval(timer); timer = null; };
+      // ボタンの外で指を離したり、ウィンドウが切り替わったりしても、繰り返しが止まらなくならないようにする
+      const stop = () => {
+        clearTimeout(timer); clearInterval(timer); timer = null;
+        win.removeEventListener("pointerup", stop);
+        win.removeEventListener("pointercancel", stop);
+        win.removeEventListener("blur", stop);
+      };
+      const repeat = () => { if (!box.isConnected || src.disabled) stop(); else bump(dir); };
       btn.addEventListener("pointerdown", (e) => {
         if (e.button !== 0) return;
         e.preventDefault();
+        stop();
+        win.addEventListener("pointerup", stop);
+        win.addEventListener("pointercancel", stop);
+        win.addEventListener("blur", stop);
         bump(dir);
-        timer = setTimeout(() => { timer = setInterval(() => bump(dir), cfg.repeatMs); }, cfg.repeatDelayMs);
+        timer = setTimeout(() => { timer = setInterval(repeat, cfg.repeatMs); }, cfg.repeatDelayMs);
       });
       ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => btn.addEventListener(ev, stop));
       btn.addEventListener("click", (e) => e.preventDefault());
@@ -16599,7 +16814,7 @@ class NumberControl {
     range.addEventListener("input", () => commit(Number(range.value)));
     val.addEventListener("click", (e) => {
       e.preventDefault();
-      const edit = this.make("input", "numctl-edit", { type: "text", inputmode: "decimal", "aria-label": `${label || "数値"}を入力` });
+      const edit = this.make(doc, "input", "numctl-edit", { type: "text", inputmode: "decimal", "aria-label": `${label || "数値"}を入力` });
       edit.value = read();
       let done = false;
       const finish = (ok) => {
@@ -16793,6 +17008,11 @@ class SettingsView {
       this.fillVoice();
       setMsg($("voice-msg"), USER_SETTINGS.messages.autoSaved, "ok");
     });
+    this.on($("voice-folder"), "change", () => {
+      IrodoriClient.save(this.store, { irodoriFolder: $("voice-folder").value.trim() || USER_SETTINGS.voice.defaults.irodoriFolder });
+      this.fillVoice();
+      setMsg($("voice-msg"), USER_SETTINGS.messages.autoSaved, "ok");
+    });
     this.on($("voice-unload"), "change", (e) => IrodoriClient.save(this.store, { unloadBeforeVideo: e.target.checked }));
     this.on($("voice-test"), "click", () => this.testVoice());
     this.on($("vid-params-reset"), "click", () => {
@@ -16865,12 +17085,14 @@ class SettingsView {
     const client = SdClient.create(d);
     setMsg($("sd-msg"), "確かめています…");
     const state = await Net.probe(client.probeUrl);
-    setMsg($("sd-msg"), `${client.label}（${client.base}）: ${Net.probeMessage(state)}`, state === "ok" ? "ok" : "err");
+    setMsg($("sd-msg"), `${client.label}（${client.base}）: ${Net.message(state)}`, state === "ok" ? "ok" : "err");
   }
 
   fillVoice() {
     const cfg = IrodoriClient.config(this.store);
     $("voice-url").value = cfg.bridgeUrl;
+    $("voice-folder").value = cfg.irodoriFolder;
+    IrodoriClient.showFolder(this.store);
     $("voice-unload").checked = !!cfg.unloadBeforeVideo;
   }
 
@@ -17025,7 +17247,7 @@ class SettingsView {
       this.saveMachine();
       setMsg(msg, read.reserve !== undefined && read.reserve !== null ? USER_SETTINGS.messages.specReadOk : USER_SETTINGS.messages.specReadNoReserve, "ok");
     } catch {
-      setMsg(msg, Net.probeMessage(await Net.probe(`${url.replace(/\/+$/, "")}/system_stats`)), "err");
+      setMsg(msg, Net.message(await Net.probe(`${url.replace(/\/+$/, "")}/system_stats`)), "err");
     }
   }
 
@@ -17085,7 +17307,7 @@ class SettingsView {
       const p = document.createElement("p");
       p.className = "diag";
       p.dataset.state = state === "ok" ? "ok" : state === "cors" ? "warn" : "down";
-      p.textContent = `${label}: ${Net.probeMessage(state)}`;
+      p.textContent = `${label}: ${Net.message(state)}`;
       out.appendChild(p);
     };
     const llm = this.store.llm;
@@ -17345,7 +17567,7 @@ class SettingsView {
       this.setModelList(models, form.model || models[0]);
       if (!quiet) setMsg(msg, USER_SETTINGS.messages.modelsFetched.replace("{n}", models.length), "ok");
     } catch (err) {
-      if (!quiet) setMsg(msg, Net.probeMessage(await Net.probe(`${form.baseUrl.replace(/\/+$/, "")}/models`)), "err");
+      if (!quiet) setMsg(msg, Net.message(await Net.probe(`${form.baseUrl.replace(/\/+$/, "")}/models`)), "err");
     }
   }
 
@@ -17478,7 +17700,7 @@ class SettingsView {
       const dev = (stats.devices || [{}])[0];
       setMsg(msg, `接続OK: ComfyUI ${stats.system?.comfyui_version || "?"} / ${dev.name || "?"}（VRAM ${((dev.vram_total || 0) / 1024 ** 3).toFixed(1)} GB）`, "ok");
     } catch {
-      setMsg(msg, Net.probeMessage(await Net.probe(`${url.replace(/\/+$/, "")}/system_stats`)), "err");
+      setMsg(msg, Net.message(await Net.probe(`${url.replace(/\/+$/, "")}/system_stats`)), "err");
     }
   }
 
