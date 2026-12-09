@@ -457,6 +457,11 @@ dialog#materials::backdrop { background: var(--backdrop); }
 .voice-grid > textarea, .voice-grid > select, .voice-grid > input { width: 100%; max-width: 100%; box-sizing: border-box; min-width: 0; }
 .voice-emoji { display: flex; flex-wrap: wrap; gap: 4px; }
 .voice-emoji button { min-height: 24px; padding: 0 6px; font-size: 11px; }
+/* v5 のタグ（囲む・入れる） */
+.voice-tags { display: flex; flex-direction: column; gap: 4px; }
+.voice-tags[hidden], .voice-emoji[hidden] { display: none; }
+.voice-tag-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px; align-items: start; }
+.voice-tag-head { font-size: 11px; color: var(--muted, inherit); line-height: 24px; }
 .voice-adv > summary { font-size: 12px; }
 .voice-history { display: flex; flex-direction: column; gap: 8px; }
 .voice-history-title { margin: 6px 0 0; font-size: 13px; font-weight: 600; }
@@ -1516,8 +1521,17 @@ dialog.app-dlg::backdrop { background: var(--backdrop, rgba(0, 0, 0, .5)); }
   </div>
   <div class="adv-body voice-body" data-mat-pane="voice" hidden>
     <p class="voice-conn" id="voice-conn"></p>
-    <label class="field">セリフ（絵文字を入れると、その場所で話し方が変わります）<textarea id="voice-text" rows="2" placeholder="例: 😊おはようございます。⏸️今日もいい天気ですね。"></textarea></label>
+    <div class="voice-grid">
+      <span class="field-label">Irodori-TTS の版</span>
+      <div class="seg" id="voice-version" role="group" aria-label="Irodori-TTS の版"></div>
+    </div>
+    <label class="field"><span id="voice-text-label">セリフ（絵文字を入れると、その場所で話し方が変わります）</span><textarea id="voice-text" rows="2" placeholder="例: 😊おはようございます。⏸️今日もいい天気ですね。"></textarea></label>
     <div class="voice-emoji" id="voice-emoji" role="group" aria-label="話し方の絵文字を入れる"></div>
+    <div class="voice-tags" id="voice-tags" hidden>
+      <div class="voice-tag-row"><span class="voice-tag-head" id="voice-tags-wrap-head">囲む</span><div class="voice-emoji" id="voice-tags-scoped" role="group" aria-labelledby="voice-tags-wrap-head"></div></div>
+      <div class="voice-tag-row"><span class="voice-tag-head" id="voice-tags-insert-head">入れる</span><div class="voice-emoji" id="voice-tags-free" role="group" aria-labelledby="voice-tags-insert-head"></div></div>
+    </div>
+    <p class="note" id="voice-version-note"></p>
     <div class="voice-grid">
       <span class="field-label">声の指定</span>
       <div class="seg" id="voice-mode" role="group" aria-label="声の指定"></div>
@@ -1539,6 +1553,8 @@ dialog.app-dlg::backdrop { background: var(--backdrop, rgba(0, 0, 0, .5)); }
       </div>
       <span class="field-label" id="voice-caption-label">声・話し方</span>
       <textarea id="voice-caption" class="autogrow" rows="1" aria-labelledby="voice-caption-label"></textarea>
+      <span class="field-label" id="voice-style-label" hidden>話し方（任意）</span>
+      <textarea id="voice-style" class="autogrow" rows="1" aria-labelledby="voice-style-label" hidden></textarea>
       <span class="field-label" id="voice-checkpoint-label">モデル</span>
       <select id="voice-checkpoint" aria-labelledby="voice-checkpoint-label"></select>
       <span class="field-label" id="voice-seed-label">シード</span>
@@ -1552,8 +1568,8 @@ dialog.app-dlg::backdrop { background: var(--backdrop, rgba(0, 0, 0, .5)); }
         <input type="number" id="voice-steps" min="1" max="200" step="1" placeholder="空欄でモデルのおすすめ" aria-labelledby="voice-steps-label">
         <span class="field-label" id="voice-speed-label">長さの倍率</span>
         <input type="number" id="voice-duration" min="0.25" max="4" step="0.05" aria-labelledby="voice-speed-label">
-        <span class="field-label">長さの確認</span>
-        <label class="check mat-check"><input type="checkbox" id="voice-length-check"> 2回読んで、言い切れる長さに合わせる（時間は約2倍）</label>
+        <span class="field-label" id="voice-length-label">長さの確認</span>
+        <label class="check mat-check" id="voice-length-row"><input type="checkbox" id="voice-length-check"> 2回読んで、言い切れる長さに合わせる（時間は約2倍）</label>
       </div>
     </details>
     <div class="row" id="voice-fit" hidden><span class="note" id="voice-fit-text"></span><button type="button" id="voice-fit-btn">動画の長さを音声に合わせる</button></div>
@@ -1682,12 +1698,13 @@ dialog.app-dlg::backdrop { background: var(--backdrop, rgba(0, 0, 0, .5)); }
               <ol>
                 <li><a href="https://git-scm.com/download/win" target="_blank" rel="noopener">Git</a> をインストールします（設定はそのままで大丈夫です）。</li>
                 <li>PowerShell を開き、<code>powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"</code> を貼り付けて Enter を押し、uv を入れます。終わったら PowerShell を開き直します。</li>
-                <li>次を1行ずつ実行します: <code>cd <span data-irodori-parent>D:\</span></code> → <code>git clone https://github.com/Aratako/Irodori-TTS.git</code> → <code>cd Irodori-TTS</code> → <code>uv sync --extra cu128</code>。<code><span data-irodori-folder>D:\Irodori-TTS</span>\.venv</code> ができれば完了です（数分〜十数分かかります）。</li>
+                <li><strong>v4.1 を使うとき</strong>: 次を1行ずつ実行します: <code>cd <span data-irodori-parent-v4>D:\</span></code> → <code>git clone https://github.com/Aratako/Irodori-TTS.git <span data-irodori-name-v4>Irodori-TTS</span></code> → <code>cd <span data-irodori-name-v4>Irodori-TTS</span></code> → <code>git checkout v4</code> → <code>uv sync --extra cu128</code>。<code><span data-irodori-folder-v4>D:\Irodori-TTS</span>\.venv</code> ができれば完了です（数分〜十数分かかります）。Irodori-TTS の最新版（main）は v5 専用なので、v4.1 のフォルダでは <code>git pull</code> しないでください（してしまったら <code>git checkout v4</code> で戻せます）。</li>
+                <li><strong>v5 を使うとき</strong>: v4.1 とは<strong>別のフォルダ</strong>に入れます。次を1行ずつ実行します: <code>cd <span data-irodori-parent-v5>D:\</span></code> → <code>git clone https://github.com/Aratako/Irodori-TTS.git <span data-irodori-name-v5>Irodori-TTS-v5</span></code> → <code>cd <span data-irodori-name-v5>Irodori-TTS-v5</span></code> → <code>uv sync --extra cu128</code>。<code><span data-irodori-folder-v5>D:\Irodori-TTS-v5</span>\.venv</code> ができれば完了です。</li>
               </ol>
             </li>
-            <li>上のボタンでダウンロードした ZIP を展開し、<code>irodori_bridge.py</code> と <code>Irodori Bridge起動.bat</code> を Irodori-TTS のフォルダ（例: <code data-irodori-folder>D:\Irodori-TTS</code>）の<strong>直下</strong>に置きます。直下に置かないと動きません。別の場所から起動したいときは、BAT は動かさずにショートカットを作ります。</li>
+            <li>上のボタンでダウンロードした ZIP を展開し、<code>irodori_bridge.py</code> と <code>Irodori Bridge起動.bat</code> を、使う版の Irodori-TTS のフォルダ（いま選んでいる版のフォルダ: <code data-irodori-folder>D:\Irodori-TTS</code>）の<strong>直下</strong>に置きます。直下に置かないと動きません。両方の版を使うときは、どちらのフォルダにも置きます（同じファイルで、置いたフォルダの版を自動で見分けます）。別の場所から起動したいときは、BAT は動かさずにショートカットを作ります。</li>
             <li><code>Irodori Bridge起動.bat</code> をダブルクリックし、「準備完了です」と出れば完了です。ブラウザで <code>http://127.0.0.1:8791/health</code> を開き、<code>"ok": true</code> と出ることでも確かめられます。Irodori-TTS の画面（Gradio）は起動しなくてかまいません（同時に起動すると VRAM を取り合います）。</li>
-            <li>「素材から動画」→「素材」→「セリフの音声を作る（Irodori-TTS）」を開き、「接続OK」と出れば使えます。最初の1回は、モデル（約 3.3GB）のダウンロードと読み込みに数分かかります。作った音声は Irodori-TTS の画面と同じ <code><span data-irodori-folder>D:\Irodori-TTS</span>\gradio_outputs</code> に保存され、新しい 10 件がこのページに一覧で出ます。</li>
+            <li>「素材から動画」→「素材」→「セリフの音声を作る（Irodori-TTS）」を開き、「接続OK」と出れば使えます。「素材」の画面の「Irodori-TTS の版」は、起動したフォルダの版に合わせます。最初の1回は、モデル（v4.1 は約 3.3GB、v5 は約 4.7GB）のダウンロードと読み込みに数分かかります。作った音声は Irodori-TTS の画面と同じ <code><span data-irodori-folder>D:\Irodori-TTS</span>\gradio_outputs</code> に保存され、新しい 10 件がこのページに一覧で出ます。</li>
             <li>学習済みのカセット（<code>*.speaker.safetensors</code>）を使うときは、「声の指定」を「カセット」にして、ファイルを枠にドロップ（またはクリックして選択）します。一度使ったカセットは、このブラウザが覚えています。</li>
           </ol>
         </li>
@@ -1891,7 +1908,10 @@ dialog.app-dlg::backdrop { background: var(--backdrop, rgba(0, 0, 0, .5)); }
       <div class="card">
         <h4 class="card-title"><span class="num">1</span>接続先</h4>
         <label class="field">Irodori Bridge の URL<input type="url" id="voice-url" spellcheck="false"></label>
-        <label class="field">Irodori-TTS のフォルダ（「はじめに」の手順に出す場所。空にすると初期値）<input type="text" id="voice-folder" spellcheck="false"></label>
+        <label class="field">Irodori-TTS の版（「素材」の画面でも切り替えられます）<select id="voice-version-select"></select></label>
+        <label class="field">Irodori-TTS v4.1 のフォルダ（「はじめに」の手順に出す場所。空にすると初期値）<input type="text" id="voice-folder" spellcheck="false"></label>
+        <label class="field">Irodori-TTS v5 のフォルダ（v4.1 とは別のフォルダに入れます。空にすると初期値）<input type="text" id="voice-folder-v5" spellcheck="false"></label>
+        <p class="note">v4.1 と v5 は、Irodori-TTS を別々のフォルダに入れ、それぞれに Irodori Bridge を置きます。使う版のフォルダの「Irodori Bridge起動.bat」で起動します（同時に起動できるのは1つだけです）。</p>
         <div class="row"><button id="voice-test">接続テスト</button><span class="msg" id="voice-msg"></span></div>
         <label class="check voice-unload-check"><input type="checkbox" id="voice-unload"> 動画を作る前に、音声AIのモデルを外して VRAM を空ける（おすすめ）</label>
         <p class="note">音声AIと動画AI（ComfyUI）は同じ GPU を使います。セリフの音声を先に作ってから動画を作ると、取り合いにならず速く済みます。音声を作るときは、動画AIの設定で「生成後に ComfyUI のGPUメモリを解放する」がオンなら、先に ComfyUI のモデルを外します。</p>
@@ -3675,16 +3695,26 @@ Stillsheet の「ノベルゲーム」（登場人物の声・④ 音声を作�
    (2) uv を入れます: PowerShell を開き、次の1行を貼り付けて Enter を押します。
          powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
        終わったら PowerShell をいったん閉じて、開き直します。
-   (3) Irodori-TTS を入れます。入れたい場所（例: D ドライブ）で、次を1行ずつ実行します。
+   (3) Irodori-TTS を入れます。v4.1 と v5 は別々のフォルダに入れます（使う版だけでかまいません）。
+       Irodori-TTS の最新版（main）は v5 専用です。v4.1 はタグ v4 に切り替えて使います。
+       v4.1 を使うとき（例: D:\\Irodori-TTS）は、次を1行ずつ実行します。
          cd D:\\
-         git clone https://github.com/Aratako/Irodori-TTS.git
+         git clone https://github.com/Aratako/Irodori-TTS.git Irodori-TTS
          cd Irodori-TTS
+         git checkout v4
          uv sync --extra cu128
-       D:\\Irodori-TTS ができ、その中に .venv というフォルダができれば完了です（数分〜十数分かかります）。
+       v5 を使うとき（例: D:\\Irodori-TTS-v5）は、次を1行ずつ実行します。
+         cd D:\\
+         git clone https://github.com/Aratako/Irodori-TTS.git Irodori-TTS-v5
+         cd Irodori-TTS-v5
+         uv sync --extra cu128
+       フォルダの中に .venv というフォルダができれば完了です（数分〜十数分かかります）。
+       v4.1 のフォルダで git pull すると v5 に変わって v4.1 のモデルが使えなくなります（git checkout v4 で戻せます）。
        くわしくは公式の説明を見てください: https://github.com/Aratako/Irodori-TTS
 
 2. Irodori Bridge を置く
    irodori_bridge.py と Irodori Bridge起動.bat を、Irodori-TTS のフォルダ（例: D:\\Irodori-TTS）の「直下」に置きます。
+   v4.1 と v5 の両方を使うときは、どちらのフォルダにも置きます（同じファイルで、置いたフォルダの版を自動で見分けます）。
      D:\\Irodori-TTS\\irodori_bridge.py
      D:\\Irodori-TTS\\Irodori Bridge起動.bat
    ほかのフォルダに置くと動きません。デスクトップなど別の場所から起動したいときは、BAT は動かさず、
@@ -3694,19 +3724,28 @@ Stillsheet の「ノベルゲーム」（登場人物の声・④ 音声を作�
    Irodori Bridge起動.bat をダブルクリックします。「準備完了です」と出れば完了です。
    （ブラウザで http://127.0.0.1:8791/health を開き、"ok": true と出ることでも確かめられます）
    止めるときは、最小化された「Irodori Bridge」の画面を閉じます。
+   版を切り替えるときは、いまの「Irodori Bridge」の画面を閉じてから、使う版のフォルダの BAT で起動します（同時に起動できるのは1つだけです）。
    Irodori-TTS の画面（Gradio）は起動しなくてかまいません。同時に起動すると GPU のメモリを取り合います。
 
 4. Stillmotion・Stillsheet で使う
    「素材から動画」→「素材」→「セリフの音声を作る（Irodori-TTS）」タブを開き、
    「接続OK」と出ればセリフの音声を作れます。
    Stillsheet では、「作り方」を「ノベルゲーム」にすると、右上の「音声AI」が緑になり、セリフの音声を作れます。
-   最初の1回は、モデル（約 3.3GB）のダウンロードと読み込みに数分かかります。2回目からは速くなります。
+   Stillmotion の「Irodori-TTS の版」（Stillsheet は「設定」→「音声AI」）は、起動したフォルダの版に合わせます。
+   最初の1回は、モデル（v4.1 は約 3.3GB、v5 は約 4.7GB）のダウンロードと読み込みに数分かかります。2回目からは速くなります。
    作った音声は、Irodori-TTS の画面と同じ D:\\Irodori-TTS\\gradio_outputs に sample_日時_001.wav の名前で保存されます
    （生成時の設定は、同じ名前の .stillmotion.json に入ります）。Stillmotion には新しい 10 件が一覧で出ます。
+
+v5 の話し方の指定（タグ）
+   v5 では、絵文字のかわりにセリフの中にタグを書きます。
+   [英語の説明] … その場所からの話し方や、その場所で出す音。例: [cheerful]おはよう。[soft breathy giggle]
+   <whisper>…</whisper> など … 囲んだ部分の話し方を変えます（soft / whisper / slow / fast / forceful / emphasis / stress の7つ）。
+   Stillmotion の「囲む」「入れる」ボタンで入れられます。絵文字を書いた場合は、送るときに近いタグに置き換えます。
 
 カセット（学習済みの声）を使うとき
    Stillmotion の「声の指定」を「カセット」にして、*.speaker.safetensors を枠にドロップ（またはクリックして選択）します。
    一度使ったカセットは、ブラウザが覚えています。
+   カセットはモデルごとのものです。v5 では v5 で学習したカセットだけが使えます。
 
 うまくいかないとき
 - 「直下に置いてください」と出る … 2 の置き場所を確かめます。
@@ -3719,6 +3758,7 @@ Stillsheet の「ノベルゲーム」（登場人物の声・④ 音声を作�
     source: `"""Irodori Bridge: Stillmotion（ブラウザ）から Irodori-TTS で音声を作るための中継プログラム。
 
 D:\\\\Irodori-TTS の直下に置き、Irodori-TTS と同じ .venv の Python で動かします（「Irodori Bridge起動.bat」から起動）。
+Irodori-TTS v4.1（git タグ v4）と v5（main）のどちらのフォルダに置いても動きます。どちらかは起動時に自動で見分けます。
 このPCの中（127.0.0.1）だけで待ち受け、下の ALLOWED_ORIGINS に書いたサイトからの接続だけを受け付けます。
 """
 import argparse
@@ -3761,18 +3801,37 @@ OUTPUT_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+\\.wav$")
 WORK_DIR = ROOT / "bridge_outputs"
 CASSETTE_SUFFIX = ".speaker.safetensors"
 
-# ===== 使えるモデル =====
-CHECKPOINTS = {
-    "Aratako/Irodori-TTS-v4.1-Small": "公式（v4.1-Small）",
-    "Aratako/Irodori-TTS-v4.1-Small-MF": "高速（v4.1-Small-MF）",
-    "phasefield-audio/Irodori-TTS-v4.1-Anime": "アニメ版（v4.1-Anime）",
+# ===== 使えるモデル（置いた Irodori-TTS の版ごと） =====
+# v4: Irodori-TTS の git タグ v4（v4.1 まで）。v5: main（v5 だけを読めます）
+ENGINES = {
+    "v4": {
+        "label": "v4.1",
+        "checkpoints": {
+            "Aratako/Irodori-TTS-v4.1-Small": "公式（v4.1-Small）",
+            "Aratako/Irodori-TTS-v4.1-Small-MF": "高速（v4.1-Small-MF）",
+            "phasefield-audio/Irodori-TTS-v4.1-Anime": "アニメ版（v4.1-Anime）",
+        },
+        "default": "Aratako/Irodori-TTS-v4.1-Small",
+        "cassette_base": {"Aratako/Irodori-TTS-v4.1-Small"},
+        "cfg_fields": ("cfg_scale_text", "cfg_scale_caption", "cfg_scale_speaker"),
+        "cfg_modes": {"independent", "joint", "alternating"},
+        "max_text_chars": 500,
+    },
+    "v5": {
+        "label": "v5",
+        "checkpoints": {
+            "Aratako/Irodori-TTS-v5-Small": "公式（v5-Small）",
+        },
+        "default": "Aratako/Irodori-TTS-v5-Small",
+        "cassette_base": {"Aratako/Irodori-TTS-v5-Small"},
+        "cfg_fields": ("cfg_scale_text", "cfg_scale_speaker", "cfg_scale_voice", "cfg_scale_style", "cfg_scale_tag"),
+        "cfg_modes": {"independent", "alternating"},
+        "max_text_chars": 1000,
+    },
 }
-DEFAULT_CHECKPOINT = "Aratako/Irodori-TTS-v4.1-Small"
-CASSETTE_BASE_CHECKPOINTS = {"Aratako/Irodori-TTS-v4.1-Small"}
 CODEC_REPO = "Aratako/Semantic-DACVAE-Japanese-32dim"
 
 # ===== 上限 =====
-MAX_TEXT_CHARS = 500
 MAX_CAPTION_CHARS = 500
 MAX_BODY_BYTES = 64 * 1024 * 1024
 MAX_REFERENCE_FILES = 8
@@ -3781,11 +3840,9 @@ MAX_QUEUE = 20
 KEEP_JOBS = 30
 MAX_OUTPUT_LIST = 50
 REFERENCE_EXTS = {".wav", ".mp3", ".m4a", ".flac", ".ogg", ".opus", ".aac"}
-CFG_FIELDS = ("cfg_scale_text", "cfg_scale_caption", "cfg_scale_speaker")
-CFG_MODES = {"independent", "joint", "alternating"}
 
 NAME = "irodori-bridge"
-VERSION = "2"
+VERSION = "3"
 ALLOWED_PATHS = ("/health", "/cassettes", "/jobs", "/unload", "/outputs")
 JOB_PATH_RE = re.compile(r"^/jobs/([0-9a-f]{32})(/audio\\.wav)?$")
 OUTPUT_PATH_RE = re.compile(r"^/outputs/([A-Za-z0-9_.-]+\\.wav)$")
@@ -3816,10 +3873,18 @@ class Irodori:
         self.device = ""
         self.device_name = ""
         self.resolved = {}
+        self.engine = ""
+        self.length_check = None
         try:
-            from irodori_tts import inference_runtime, length_check
+            import dataclasses
+            from irodori_tts import inference_runtime
             self.mod = inference_runtime
-            self.length_check = length_check
+            # v5 の SamplingRequest には voice_caption がある（v4 は caption だけ）
+            self.engine = "v5" if "voice_caption" in {f.name for f in dataclasses.fields(inference_runtime.SamplingRequest)} else "v4"
+            self.key_fields = {f.name for f in dataclasses.fields(inference_runtime.RuntimeKey)}
+            if self.engine == "v4":
+                from irodori_tts import length_check
+                self.length_check = length_check
             self.device = device or inference_runtime.default_runtime_device()
             self.device_name = self.describe_device()
         except Exception as exc:
@@ -3828,6 +3893,10 @@ class Irodori:
     @property
     def ok(self):
         return self.mod is not None
+
+    @property
+    def spec(self):
+        return ENGINES[self.engine or "v4"]
 
     def describe_device(self):
         try:
@@ -3844,16 +3913,13 @@ class Irodori:
         return self.resolved[checkpoint]
 
     def runtime_key(self, checkpoint):
-        return self.mod.RuntimeKey(
-            checkpoint=self.checkpoint_path(checkpoint),
-            model_device=self.device,
-            codec_repo=CODEC_REPO,
-            model_precision=self.precision,
-            codec_device=self.device,
-            codec_precision=self.codec_precision,
-            compile_model=False,
-            compile_dynamic=False,
-        )
+        # 版によって項目が違う（v5 には compile_* がない）ので、ある項目だけ渡す
+        values = {
+            "checkpoint": self.checkpoint_path(checkpoint), "model_device": self.device, "codec_repo": CODEC_REPO,
+            "model_precision": self.precision, "codec_device": self.device, "codec_precision": self.codec_precision,
+            "compile_model": False, "compile_dynamic": False,
+        }
+        return self.mod.RuntimeKey(**{k: v for k, v in values.items() if k in self.key_fields})
 
 
 # ===== ジョブ =====
@@ -3993,7 +4059,7 @@ class Jobs:
             last_line["text"] = str(message)
 
         info = None
-        if spec["length_check"]:
+        if spec["length_check"] and irodori.length_check:
             result, info = irodori.length_check.synthesize(runtime, request, log_fn=progress)
         else:
             result = runtime.synthesize(request, log_fn=progress)
@@ -4063,27 +4129,55 @@ def optional_number(body, key, kind, low, high):
     return number
 
 
-def build_spec(body, job_dir):
+def caption_text(body, key, label):
+    value = str(body.get(key) or "").strip() or None
+    if value and len(value) > MAX_CAPTION_CHARS:
+        raise ApiError(400, "invalid_request", f"{label}が長すぎます（{MAX_CAPTION_CHARS} 文字まで）。")
+    return value
+
+
+def engine_mismatch(engine, checkpoint):
+    want = next((k for k, e in ENGINES.items() if checkpoint in e["checkpoints"]), None)
+    if want is None:
+        return f"使えないモデルです: {checkpoint}"
+    return (f"{checkpoint} は Irodori-TTS {ENGINES[want]['label']} のモデルですが、いま起動している Irodori Bridge は "
+            f"Irodori-TTS {ENGINES[engine]['label']} のフォルダ（{ROOT}）で動いています。"
+            f"{ENGINES[want]['label']} の Irodori-TTS のフォルダにある「Irodori Bridge起動.bat」で起動し直すか、アプリの設定の版を {ENGINES[engine]['label']} にしてください。")
+
+
+def build_spec(body, job_dir, engine):
     if not isinstance(body, dict):
         raise ApiError(400, "invalid_request", "JSON のオブジェクトで送ってください。")
+    eng = ENGINES[engine]
     text = str(body.get("text") or "").strip()
     if not text:
         raise ApiError(400, "invalid_request", "読み上げるテキストが空です。")
-    if len(text) > MAX_TEXT_CHARS:
-        raise ApiError(400, "invalid_request", f"テキストが長すぎます（{MAX_TEXT_CHARS} 文字まで）。区切って作ってください。")
-    caption = str(body.get("caption") or "").strip() or None
-    if caption and len(caption) > MAX_CAPTION_CHARS:
-        raise ApiError(400, "invalid_request", f"キャプションが長すぎます（{MAX_CAPTION_CHARS} 文字まで）。")
-    checkpoint = body.get("checkpoint") or DEFAULT_CHECKPOINT
-    if checkpoint not in CHECKPOINTS:
-        raise ApiError(400, "invalid_request", f"使えないモデルです: {checkpoint}")
+    if len(text) > eng["max_text_chars"]:
+        raise ApiError(400, "invalid_request", f"テキストが長すぎます（{eng['max_text_chars']} 文字まで）。区切って作ってください。")
+    caption = caption_text(body, "caption", "キャプション")
+    style_caption = caption_text(body, "style_caption", "話し方の指定")
+    checkpoint = body.get("checkpoint") or eng["default"]
+    if checkpoint not in eng["checkpoints"]:
+        known = any(checkpoint in e["checkpoints"] for e in ENGINES.values())
+        raise ApiError(400, "engine_mismatch" if known else "invalid_request", engine_mismatch(engine, checkpoint))
     voice = body.get("voice") or {"mode": "caption"}
     mode = voice.get("mode") if isinstance(voice, dict) else None
-    request = {"text": text, "caption": caption, "decode_mode": "sequential", "trim_tail": True}
+    request = {"text": text, "decode_mode": "sequential", "trim_tail": True}
+    if engine == "v4":
+        # v4: キャプションは1つ（声と話し方をまとめて書く）
+        request["caption"] = caption
+    elif mode == "caption":
+        # v5: 声の説明（voice_caption）と話し方（style_caption）を分けて渡す
+        request["voice_caption"] = caption
+        request["style_caption"] = style_caption
+    else:
+        # v5: カセット・参照音声のときは voice_caption を一緒に渡せない。キャプションは話し方として使う
+        request["style_caption"] = style_caption or caption
     warnings = []
     source = []
     if mode == "caption":
-        request["no_ref"] = True
+        if engine == "v4":
+            request["no_ref"] = True
     elif mode == "cassette":
         if voice.get("reference_audio_base64"):
             raise ApiError(400, "invalid_request", "参照音声とカセットは同時に使えません。どちらか一方にしてください。")
@@ -4096,8 +4190,11 @@ def build_spec(body, job_dir):
         else:
             request["ref_embed"] = resolve_cassette(voice.get("cassette"))
             source = [Path(request["ref_embed"]).name]
-        if checkpoint not in CASSETTE_BASE_CHECKPOINTS:
-            warnings.append(f"カセットは公式（v4.1-Small）で学習したものです。{CHECKPOINTS[checkpoint]} では声が似ないことがあります。")
+        if checkpoint not in eng["cassette_base"]:
+            base = eng["checkpoints"][next(iter(eng["cassette_base"]))]
+            warnings.append(f"カセットはふつう {base} で学習したものです。{eng['checkpoints'][checkpoint]} では声が似ないことがあります。")
+        if engine == "v5":
+            warnings.append("v5 では、v5 で学習したカセットだけが使えます（v4.1 のカセットは使えません）。")
     elif mode == "reference":
         if voice.get("cassette") or voice.get("cassette_upload_base64"):
             raise ApiError(400, "invalid_request", "参照音声とカセットは同時に使えません。どちらか一方にしてください。")
@@ -4129,21 +4226,28 @@ def build_spec(body, job_dir):
     scale = optional_number(body, "duration_scale", float, 0.25, 4.0)
     if scale is not None:
         request["duration_scale"] = scale
-    for key in CFG_FIELDS:
+    for key in eng["cfg_fields"]:
         value = optional_number(body, key, float, 0.0, 20.0)
         if value is not None:
             request[key] = value
     if body.get("cfg_guidance_mode"):
-        if body["cfg_guidance_mode"] not in CFG_MODES:
-            raise ApiError(400, "invalid_request", "cfg_guidance_mode は independent / joint / alternating のどれかにしてください。")
+        if body["cfg_guidance_mode"] not in eng["cfg_modes"]:
+            raise ApiError(400, "invalid_request", f"cfg_guidance_mode は {' / '.join(sorted(eng['cfg_modes']))} のどれかにしてください。")
         request["cfg_guidance_mode"] = body["cfg_guidance_mode"]
+    length_check = bool(body.get("length_check"))
+    if length_check and engine == "v5":
+        # v5 には「2回読んで長さを合わせる」機能がない（長さは Duration Predictor が決める）
+        length_check = False
+        warnings.append("v5 では「2回読んで長さを合わせる」は使えないので、使わずに作りました。")
     meta = {
-        "engine": "Irodori-TTS", "app": NAME, "text": text, "caption": caption or "", "mode": mode, "source": source, "checkpoint": checkpoint,
-        "steps": request.get("num_steps"), "duration_scale": request.get("duration_scale", 1.0), "length_check": bool(body.get("length_check")),
+        "engine": "Irodori-TTS", "irodori_version": eng["label"], "app": NAME, "text": text, "caption": caption or "", "mode": mode, "source": source,
+        "checkpoint": checkpoint, "steps": request.get("num_steps"), "duration_scale": request.get("duration_scale", 1.0), "length_check": length_check,
     }
+    if engine == "v5":
+        meta["style_caption"] = request.get("style_caption") or ""
     return {
         "id": Path(job_dir).name, "text": text, "checkpoint": checkpoint, "voice_mode": mode, "request": request,
-        "length_check": bool(body.get("length_check")), "warnings": warnings, "meta": meta,
+        "length_check": length_check, "warnings": warnings, "meta": meta,
     }
 
 
@@ -4353,7 +4457,9 @@ def make_handler(app):
             job_dir = WORK_DIR / uuid.uuid4().hex
             job_dir.mkdir(parents=True)
             try:
-                spec = build_spec(body, job_dir)
+                if not app.irodori.ok:
+                    raise ApiError(500, "model_load_failed", f"Irodori-TTS を読み込めません（{app.irodori.error}）。このファイルを Irodori-TTS のフォルダの直下に置いて起動したか確認してください（いまの場所: {ROOT}）。")
+                spec = build_spec(body, job_dir, app.irodori.engine)
                 job = app.jobs.add(spec, job_dir)
             except Exception:
                 shutil.rmtree(job_dir, ignore_errors=True)
@@ -4384,16 +4490,17 @@ class App:
 
     def health(self):
         jobs = self.jobs
+        spec = self.irodori.spec
         with jobs.lock:
             queued = len(jobs.queued_ids())
         return {
             "ok": True, "name": NAME, "version": VERSION, "irodori": self.irodori.ok, "irodori_error": self.irodori.error,
             "device": self.irodori.device, "device_name": self.irodori.device_name, "precision": self.irodori.precision,
             "loaded": jobs.loaded_checkpoint is not None, "checkpoint": jobs.loaded_checkpoint, "busy": jobs.current is not None,
-            "queue": queued, "default_checkpoint": DEFAULT_CHECKPOINT,
-            "checkpoints": [{"id": k, "label": v, "cassette_base": k in CASSETTE_BASE_CHECKPOINTS} for k, v in CHECKPOINTS.items()],
+            "queue": queued, "engine": self.irodori.engine, "engine_label": spec["label"] if self.irodori.ok else "", "default_checkpoint": spec["default"],
+            "checkpoints": [{"id": k, "label": v, "cassette_base": k in spec["cassette_base"]} for k, v in spec["checkpoints"].items()],
             "cassette_dir": str(CASSETTE_DIR), "output_dir": str(OUTPUT_DIR), "allowed_origins": sorted(ALLOWED_ORIGINS), "allow_localhost": ALLOW_LOCALHOST,
-            "max_text_chars": MAX_TEXT_CHARS,
+            "max_text_chars": spec["max_text_chars"],
         }
 
 
@@ -4412,7 +4519,7 @@ def main():
     server.daemon_threads = True
     log(f"v{VERSION} http://{HOST}:{args.port}  allowed origins: {', '.join(sorted(ALLOWED_ORIGINS))}")
     if app.irodori.ok:
-        log(f"Irodori-TTS: OK  device: {app.irodori.device_name}  precision: {args.precision}")
+        log(f"Irodori-TTS {app.irodori.spec['label']}: OK  device: {app.irodori.device_name}  precision: {args.precision}")
     else:
         log(f"Irodori-TTS を読み込めません: {app.irodori.error}")
         log(f"このファイルを Irodori-TTS のフォルダ（例: D:\\\\Irodori-TTS）の直下に置き、Irodori-TTS の .venv の Python で起動してください（いまの場所: {ROOT}）。")
@@ -4436,10 +4543,19 @@ if __name__ == "__main__":
   // ===== セリフの音声（Irodori-TTS を Irodori Bridge 経由で使う） =====
   voice: {
     defaults: {
-      // irodoriFolder は「はじめに」の手順に出す Irodori-TTS のフォルダ（設定の「音声AI」で変えられる）
-      bridgeUrl: "http://127.0.0.1:8791", irodoriFolder: "D:\\Irodori-TTS", unloadBeforeVideo: true, mode: "caption", caption: "", cassette: "",
-      checkpoint: "Aratako/Irodori-TTS-v4.1-Small", seed: "", numSteps: "", durationScale: 1, lengthCheck: false,
+      // irodoriFolder / irodoriFolderV5 は「はじめに」の手順に出す Irodori-TTS のフォルダ（v4.1 用 / v5 用。設定の「音声AI」で変えられる）
+      // version は使う Irodori-TTS の版（"v4" = v4.1 / "v5"）。モデルは版ごとに checkpoint / checkpointV5 に覚える
+      // styleCaption は v5 の「キャプション」のときの話し方（v5 は声の説明と話し方を分けて渡す）
+      bridgeUrl: "http://127.0.0.1:8791", irodoriFolder: "D:\\Irodori-TTS", irodoriFolderV5: "D:\\Irodori-TTS-v5", unloadBeforeVideo: true, mode: "caption", caption: "", styleCaption: "", cassette: "",
+      version: "v4", checkpoint: "Aratako/Irodori-TTS-v4.1-Small", checkpointV5: "Aratako/Irodori-TTS-v5-Small", seed: "", numSteps: "", durationScale: 1, lengthCheck: false,
     },
+    versions: [["v4", "v4.1（絵文字）"], ["v5", "v5（タグ）"]],
+    versionNote: {
+      v4: "話し方はセリフに入れた絵文字で変わります。",
+      v5: "話し方はタグで指定します。「囲む」は、セリフを選んでいればその部分を、選んでいなければセリフ全体を開始・終了タグで囲みます（同じボタンをもう一度押すと外します）。「入れる」は、文字カーソルの位置に [英語の説明] のタグを入れます。絵文字は、送るときに近いタグに置き換えます。",
+    },
+    textLabel: { v4: "セリフ（絵文字を入れると、その場所で話し方が変わります）", v5: "セリフ（[タグ] や <タグ>…</タグ> で話し方を指定します）" },
+    textPlaceholder: { v4: "例: 😊おはようございます。⏸️今日もいい天気ですね。", v5: "例: [cheerful]おはようございます。[pause]<soft>今日もいい天気ですね。</soft>" },
     modes: [
       ["caption", "キャプション", "声の注文書（文章）だけで声を作ります。シードを固定すると、同じ声で作り直せます。"],
       ["cassette", "カセット", "学習済みのカセット（*.speaker.safetensors）の声で読みます。使ったカセットは、次に開いたときも使えるようにこのブラウザに覚えておきます。キャプションを書くと、話し方の指定として使います。"],
@@ -4450,9 +4566,13 @@ if __name__ == "__main__":
       ["Aratako/Irodori-TTS-v4.1-Small-MF", "高速（v4.1-Small-MF）"],
       ["phasefield-audio/Irodori-TTS-v4.1-Anime", "アニメ版（v4.1-Anime）"],
     ],
+    checkpointsV5: [
+      ["Aratako/Irodori-TTS-v5-Small", "公式（v5-Small）"],
+    ],
     cassetteBase: "Aratako/Irodori-TTS-v4.1-Small",
-    captionLabel: { caption: "声・話し方", other: "話し方（任意）" },
-    captionPlaceholder: { caption: "例: 若い女性の声。明るく、はきはきと話す。", other: "例: 落ち着いて、ゆっくり話す。" },
+    cassetteBaseV5: "Aratako/Irodori-TTS-v5-Small",
+    captionLabel: { caption: "声・話し方", other: "話し方（任意）", v5caption: "声の説明" },
+    captionPlaceholder: { caption: "例: 若い女性の声。明るく、はきはきと話す。", other: "例: 落ち着いて、ゆっくり話す。", v5caption: "例: 明るい声の若い女性", v5style: "例: 穏やかに、ゆっくりと話す" },
     emojis: [
       ["👂", "囁き", "耳元の音"], ["😮‍💨", "吐息", "溜息、寝息"], ["⏸️", "間", "沈黙"], ["🤭", "笑い", "くすくす、含み笑い"], ["🥵", "喘ぎ", "うめき声、唸り声"],
       ["📢", "エコー", "リバーブ"], ["😏", "からかう", "甘えるように"], ["🥺", "震え声", "自信なさげに"], ["🌬️", "息切れ", "荒い息遣い、呼吸音"], ["😮", "息をのむ", "Gasp"],
@@ -4466,6 +4586,7 @@ if __name__ == "__main__":
     ],
     emojiPattern: /[\p{Extended_Pictographic}‍️⃣]/gu,
     maxTextChars: 500,
+    maxTextCharsV5: 1000,
     maxReferences: 8,
     cassetteStorageKey: "stillmotion.voiceCassette",
     history: { max: 10 },
@@ -4508,7 +4629,7 @@ if __name__ == "__main__":
       historyStepsAuto: "おすすめ",
       historyYes: "あり",
       historyNo: "なし",
-      historyLabels: { text: "セリフ", mode: "声の指定", source: "声の元", caption: "声・話し方", checkpoint: "モデル", seed: "シード", steps: "ステップ数", scale: "長さの倍率", lengthCheck: "長さの確認", file: "ファイル" },
+      historyLabels: { text: "セリフ", mode: "声の指定", source: "声の元", caption: "声・話し方", style: "話し方", checkpoint: "モデル", seed: "シード", steps: "ステップ数", scale: "長さの倍率", lengthCheck: "長さの確認", file: "ファイル" },
       adopted: "音声の素材に入れました（使い方「そのまま使う」、メモにセリフを入れました）。",
       voiceOn: "プロンプトの指定の「セリフ・歌」を「あり」にしました。",
       audioFull: "音声の素材がいっぱいです（動画の音声を含めて {n} 本まで）。いらない音声を外してから入れてください。",
@@ -4531,6 +4652,12 @@ if __name__ == "__main__":
       dropReference: "参照音声を {n} 本にしました。",
       dropUnsupported: "使えないファイルです（カセットは *.speaker.safetensors、見本は音声ファイル）: {names}",
       baseWarn: "カセットは公式（v4.1-Small）で学習したものなので、ほかのモデルでは声が似ないことがあります。",
+      v5CassetteWarn: "v5 では、v5 で学習したカセットだけが使えます（v4.1 のカセットは使えません）。",
+      versionMismatch: "いま起動している Irodori Bridge は Irodori-TTS {bridge} のフォルダで動いています。{want} を使うには、{want} の Irodori-TTS のフォルダ（{folder}）にある「Irodori Bridge起動.bat」で起動し直してください（先に今の Irodori Bridge の画面を閉じます）。",
+      tagsWrap: "囲む",
+      tagsInsert: "入れる",
+      tagWrapTitle: "<{tag}>…</{tag}> で囲む（{desc}）。選んでいなければセリフ全体を囲みます",
+      tagInsertTitle: "[{tag}] を入れる（{label}: {desc}）",
       diagLabel: "音声AI Irodori Bridge（使うときだけ）",
     },
   },
@@ -7080,6 +7207,91 @@ class IrodoriBase {
     });
   }
 }
+// ===== Irodori-TTS の版（v4.1 / v5）と v5 のタグ（Stillmotion・Stillsheet 共通） =====
+// v4.1 は話し方を絵文字で、v5 はセリフの中のタグで指定する（公式 docs/inference.md の「Tags」）。
+//   [英語の説明] … その場所からの話し方・その場所で出す音（閉じタグなし）。例: [soft breathy giggle]
+//   <name>…</name> … 囲んだ部分の話し方を変える。決まった7つだけ（SCOPED）
+// 版は設定の version（"v4" / "v5"）。モデルは版ごとに checkpoint / checkpointV5 に覚える。
+class IrodoriTags {
+  // 囲むタグ: [名前, ボタンの文字, 説明]
+  static SCOPED = [
+    ["soft", "やわらかく", "やさしく静かな声（セリフ全体を囲むことが多い）"],
+    ["whisper", "ささやき", "ささやき声（セリフ全体か一部）"],
+    ["slow", "ゆっくり", "ゆっくり、のばして（長さの予測も長くなる）"],
+    ["fast", "早口", "速く話す（長さの予測も短くなる）"],
+    ["forceful", "力強く", "大きく張った声"],
+    ["emphasis", "強調", "語句を強調する（1語〜短い語句）"],
+    ["stress", "強勢", "1語を強く（いちばん効きにくい）"],
+  ];
+
+  // v4.1 の話し方の絵文字を、v5 の [タグ] に置き換える表（タグは公式 docs/tags.csv の使われ方の多いものから選んだ）
+  static EMOJI_TAGS = {
+    "👂": "whispering", "😮‍💨": "breathy sigh", "⏸️": "pause", "🤭": "soft breathy giggle", "🥵": "breathy moan",
+    "📢": "echoing", "😏": "teasing", "🥺": "trembling", "🌬️": "panting", "😮": "sharp gasp",
+    "👅": "wet mouth sounds", "💋": "lip smack", "🫶": "tender", "😭": "crying", "😱": "screaming",
+    "😪": "sleepy", "😴": "drowsy, mumbling", "⏩": "rushed", "📞": "muffled, phone-like", "🐢": "slow",
+    "🥤": "audible gulp", "🤧": "coughing", "😒": "irritated tongue click", "😰": "flustered", "😆": "delighted",
+    "💥": "forceful", "😠": "angry", "😲": "surprised", "🥱": "yawn", "😖": "pained",
+    "😟": "worried", "🫣": "embarrassed", "🙄": "exasperated", "😊": "cheerful", "😎": "smug",
+    "👌": "soft hum", "🙏": "pleading", "🥴": "tipsy, slurred", "🎵": "humming", "🤐": "muffled",
+    "😌": "relieved", "🤔": "questioning", "💪": "determined", "👃": "sniffing", "📖": "calm narration",
+  };
+
+  static isV5(cfg) {
+    return cfg?.version === "v5";
+  }
+
+  static checkpointOf(cfg) {
+    return IrodoriTags.isV5(cfg) ? cfg.checkpointV5 : cfg.checkpoint;
+  }
+
+  static tagOf(emoji) {
+    return IrodoriTags.EMOJI_TAGS[emoji] || IrodoriTags.EMOJI_TAGS[String(emoji).replace(/️/g, "")] || "";
+  }
+
+  // v5 に送る前に、絵文字を [タグ] に置き換える（表にない絵文字は読み上げないように消す）
+  static fromEmoji(text) {
+    const keys = Object.keys(IrodoriTags.EMOJI_TAGS).sort((a, b) => b.length - a.length);
+    let out = String(text || "");
+    for (const e of keys) out = out.split(e).join(`[${IrodoriTags.EMOJI_TAGS[e]}]`);
+    return out.replace(/[\p{Extended_Pictographic}‍️⃣]/gu, "");
+  }
+
+  // タグを除いた、読み上げる文字だけ（メモなどに使う）
+  static plain(text) {
+    const names = IrodoriTags.SCOPED.map(([n]) => n).join("|");
+    return String(text || "").replace(/\[[^\]\n]*\]/g, "").replace(new RegExp(`</?(?:${names})>`, "g"), "");
+  }
+
+  // 囲むタグを付ける。選んでいる文字があればそこを、なければセリフ全体を囲む。
+  // すでに同じタグで囲んであるところでもう一度押すと、タグを外す
+  static wrap(ta, name) {
+    const open = `<${name}>`;
+    const close = `</${name}>`;
+    let start = ta.selectionStart ?? 0;
+    let end = ta.selectionEnd ?? start;
+    if (start === end) { start = 0; end = ta.value.length; }
+    const part = ta.value.slice(start, end);
+    if (!part) {
+      ta.setRangeText(open + close, start, end, "end");
+      ta.setSelectionRange(start + open.length, start + open.length);
+    } else {
+      const wrapped = part.length >= open.length + close.length && part.startsWith(open) && part.endsWith(close);
+      ta.setRangeText(wrapped ? part.slice(open.length, part.length - close.length) : open + part + close, start, end, "select");
+    }
+    ta.focus();
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  // [タグ] を入れる。選んでいる文字は消さず、その前に入れる
+  static insert(ta, tag) {
+    const start = ta.selectionStart ?? ta.value.length;
+    const text = `[${tag}]`;
+    ta.setRangeText(text, start, start, "end");
+    ta.focus();
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+}
 // ===== IRODORI BRIDGE (TTS)（接続と call() は shared/js/IrodoriBase.js） =====
 class IrodoriClient extends IrodoriBase {
   static config(store) {
@@ -7091,13 +7303,27 @@ class IrodoriClient extends IrodoriBase {
     store.save();
   }
 
-  // 「はじめに」の手順に出す Irodori-TTS のフォルダ（と、その親のフォルダ）を、設定した場所に書き換える
+  // 版（"v4" / "v5"）ごとの Irodori-TTS のフォルダ
+  static folderOf(store, version) {
+    const cfg = IrodoriClient.config(store);
+    const key = version === "v5" ? "irodoriFolderV5" : "irodoriFolder";
+    return String(cfg[key] || USER_SETTINGS.voice.defaults[key]).replace(/[\\/]+$/, "");
+  }
+
+  // 「はじめに」の手順に出す Irodori-TTS のフォルダ（と、その親のフォルダ・フォルダ名）を、設定した場所に書き換える。
+  // data-irodori-folder はいま選んでいる版、data-irodori-folder-v4 / -v5 はその版のフォルダ
   static showFolder(store) {
-    const folder = String(IrodoriClient.config(store).irodoriFolder || USER_SETTINGS.voice.defaults.irodoriFolder).replace(/[\\/]+$/, "");
-    const parent = folder.includes("\\") || folder.includes("/") ? folder.replace(/[\\/][^\\/]*$/, "") : folder;
-    const parentText = /^[A-Za-z]:$/.test(parent) ? `${parent}\\` : parent;
-    PanelWindow.queryAll("[data-irodori-folder]").forEach((el) => { el.textContent = folder; });
-    PanelWindow.queryAll("[data-irodori-parent]").forEach((el) => { el.textContent = parentText; });
+    const fill = (suffix, folder) => {
+      const parent = folder.includes("\\") || folder.includes("/") ? folder.replace(/[\\/][^\\/]*$/, "") : folder;
+      const parentText = /^[A-Za-z]:$/.test(parent) ? `${parent}\\` : parent;
+      const name = folder.split(/[\\/]/).pop();
+      PanelWindow.queryAll(`[data-irodori-folder${suffix}]`).forEach((el) => { el.textContent = folder; });
+      PanelWindow.queryAll(`[data-irodori-parent${suffix}]`).forEach((el) => { el.textContent = parentText; });
+      PanelWindow.queryAll(`[data-irodori-name${suffix}]`).forEach((el) => { el.textContent = name; });
+    };
+    fill("", IrodoriClient.folderOf(store, IrodoriClient.config(store).version));
+    fill("-v4", IrodoriClient.folderOf(store, "v4"));
+    fill("-v5", IrodoriClient.folderOf(store, "v5"));
   }
 
   health(signal) { return this.call("/health", { signal, timeoutMs: USER_SETTINGS.probeTimeoutMs }); }
@@ -7122,6 +7348,18 @@ class IrodoriClient extends IrodoriBase {
       const probe = await Net.probe(`${this.base}/health`);
       return { state: probe === "cors" ? "warn" : "down", text: probe === "cors" ? m.cors : m.down.replace("{url}", this.base), health: null };
     }
+  }
+
+  // 起動している Irodori Bridge の版（/health の engine。古い Irodori Bridge は engine がなく v4.1）と、選んでいる版が違えば知らせる
+  static versionCheck(store, result) {
+    if (result.state !== "ok" || !result.health) return result;
+    const v = USER_SETTINGS.voice;
+    const want = IrodoriTags.isV5(IrodoriClient.config(store)) ? "v5" : "v4";
+    const bridge = result.health.engine || "v4";
+    if (bridge === want) return result;
+    const label = (id) => (id === "v5" ? "v5" : "v4.1");
+    const text = v.messages.versionMismatch.replace("{bridge}", label(bridge)).replaceAll("{want}", label(want)).replace("{folder}", IrodoriClient.folderOf(store, want));
+    return { ...result, state: "warn", text };
   }
 
   static zip() {
@@ -16127,6 +16365,31 @@ class MainViewVoice {
       this.view.on(b, "click", () => this.insertVoiceEmoji(emoji));
       return b;
     }));
+    $("voice-version").replaceChildren(...v.versions.map(([value, label]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.value = value;
+      b.textContent = label;
+      this.view.on(b, "click", () => { this.saveVoice({ version: value }); IrodoriClient.showFolder(this.view.store); this.refreshVoiceConnection(true); });
+      return b;
+    }));
+    const m = v.messages;
+    const tagButton = (text, title, fn) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = text;
+      b.title = title;
+      this.view.on(b, "click", fn);
+      return b;
+    };
+    $("voice-tags-wrap-head").textContent = m.tagsWrap;
+    $("voice-tags-insert-head").textContent = m.tagsInsert;
+    $("voice-tags-scoped").replaceChildren(...IrodoriTags.SCOPED.map(([tag, label, desc]) =>
+      tagButton(label, m.tagWrapTitle.replaceAll("{tag}", tag).replace("{desc}", desc), () => IrodoriTags.wrap($("voice-text"), tag))));
+    $("voice-tags-free").replaceChildren(...v.emojis.filter(([emoji]) => IrodoriTags.tagOf(emoji)).map(([emoji, label, desc]) => {
+      const tag = IrodoriTags.tagOf(emoji);
+      return tagButton(label, m.tagInsertTitle.replace("{tag}", tag).replace("{label}", label).replace("{desc}", desc), () => IrodoriTags.insert($("voice-text"), tag));
+    }));
     $("voice-mode").replaceChildren(...v.modes.map(([value, label]) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -16135,8 +16398,6 @@ class MainViewVoice {
       this.view.on(b, "click", () => this.saveVoice({ mode: value }));
       return b;
     }));
-    fillSelect($("voice-checkpoint"), v.checkpoints);
-    $("voice-text").maxLength = v.maxTextChars;
     $("mat-tabs").querySelectorAll("button").forEach((b) => this.view.on(b, "click", () => this.setMatTab(b.dataset.matTab)));
     for (const id of ["voice-cassette-drop", "voice-ref-drop"]) {
       const zone = $(id);
@@ -16147,7 +16408,7 @@ class MainViewVoice {
     for (const id of ["voice-cassette-input", "voice-ref-input"]) on(id, "change", (e) => { this.dropVoiceFiles([...e.target.files]); e.target.value = ""; });
     on("voice-ref-clear", "click", () => { this.voiceRefs = []; this.renderVoiceRefs(); });
     on("voice-cassette-clear", "click", () => { this.voiceCassetteUpload = null; this.storeCassette(null); this.renderCassette(); });
-    on("voice-checkpoint", "change", (e) => this.saveVoice({ checkpoint: e.target.value }));
+    on("voice-checkpoint", "change", (e) => this.saveVoice({ [IrodoriTags.isV5(this.voiceConfig()) ? "checkpointV5" : "checkpoint"]: e.target.value }));
     on("voice-history-list", "click", (e) => {
       const button = e.target.closest("button[data-action]");
       const entry = this.voiceHistory.find((h) => h.name === button?.closest("[data-name]")?.dataset.name);
@@ -16155,6 +16416,7 @@ class MainViewVoice {
       ({ download: () => this.downloadVoice(entry), seed: () => this.keepVoiceSeed(entry), adopt: () => this.adoptVoice(entry), remove: () => this.removeVoice(entry, button) })[button.dataset.action]?.();
     });
     on("voice-caption", "input", (e) => { this.view.autoGrow(e.target); IrodoriClient.save(this.view.store, { caption: e.target.value }); });
+    on("voice-style", "input", (e) => { this.view.autoGrow(e.target); IrodoriClient.save(this.view.store, { styleCaption: e.target.value }); });
     on("voice-seed", "input", (e) => IrodoriClient.save(this.view.store, { seed: e.target.value }));
     on("voice-steps", "input", (e) => IrodoriClient.save(this.view.store, { numSteps: e.target.value }));
     on("voice-duration", "input", (e) => IrodoriClient.save(this.view.store, { durationScale: Number(e.target.value) || 1 }));
@@ -16213,7 +16475,8 @@ class MainViewVoice {
       [L.mode, label(v.modes, meta.mode)],
       ...(source ? [[L.source, source]] : []),
       [L.caption, meta.caption || "-"],
-      [L.checkpoint, label(v.checkpoints, meta.checkpoint)],
+      ...(meta.style_caption ? [[L.style, meta.style_caption]] : []),
+      [L.checkpoint, label([...v.checkpoints, ...v.checkpointsV5], meta.checkpoint)],
       [L.seed, meta.seed],
       [L.steps, meta.steps ?? m.historyStepsAuto],
       [L.scale, meta.duration_scale ?? 1],
@@ -16268,26 +16531,45 @@ class MainViewVoice {
     const v = USER_SETTINGS.voice;
     const cfg = this.voiceConfig();
     const mode = v.modes.some(([m]) => m === cfg.mode) ? cfg.mode : v.defaults.mode;
+    const v5 = IrodoriTags.isV5(cfg);
+    const version = v5 ? "v5" : "v4";
+    $("voice-version").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === version)));
+    $("voice-version-note").textContent = v.versionNote[version];
+    $("voice-text-label").textContent = v.textLabel[version];
+    $("voice-text").placeholder = v.textPlaceholder[version];
+    $("voice-text").maxLength = v5 ? v.maxTextCharsV5 : v.maxTextChars;
+    $("voice-emoji").hidden = v5;
+    $("voice-tags").hidden = !v5;
     $("voice-mode").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === mode)));
     $("voice-mode-note").textContent = (v.modes.find(([m]) => m === mode) || [])[2] || "";
     for (const [id, show] of [["voice-cassette", mode === "cassette"], ["voice-ref", mode === "reference"]]) {
       $(`${id}-label`).hidden = !show;
       $(`${id}-row`).hidden = !show;
     }
-    const kind = mode === "caption" ? "caption" : "other";
+    // v4.1 はキャプション1つ（キャプションのときは声と話し方、ほかは話し方）。v5 のキャプションのときは声の説明と話し方を分ける
+    const kind = mode === "caption" ? (v5 ? "v5caption" : "caption") : "other";
     $("voice-caption-label").textContent = v.captionLabel[kind];
     $("voice-caption").placeholder = v.captionPlaceholder[kind];
     if (document.activeElement !== $("voice-caption")) $("voice-caption").value = cfg.caption;
-    $("voice-checkpoint").value = cfg.checkpoint;
+    const style = v5 && mode === "caption";
+    $("voice-style-label").hidden = !style;
+    $("voice-style").hidden = !style;
+    $("voice-style").placeholder = v.captionPlaceholder.v5style;
+    if (document.activeElement !== $("voice-style")) $("voice-style").value = cfg.styleCaption || "";
+    $("voice-length-label").hidden = v5;
+    $("voice-length-row").hidden = v5;
+    fillSelect($("voice-checkpoint"), v5 ? v.checkpointsV5 : v.checkpoints);
+    $("voice-checkpoint").value = IrodoriTags.checkpointOf(cfg);
     if (document.activeElement !== $("voice-seed")) $("voice-seed").value = cfg.seed;
     $("voice-steps").value = cfg.numSteps;
     $("voice-duration").value = cfg.durationScale;
     $("voice-length-check").checked = !!cfg.lengthCheck;
     this.renderCassette();
     this.renderVoiceRefs();
-    const warn = mode === "cassette" && cfg.checkpoint !== v.cassetteBase ? v.messages.baseWarn : "";
+    const warn = mode !== "cassette" ? "" : v5 ? v.messages.v5CassetteWarn : cfg.checkpoint !== v.cassetteBase ? v.messages.baseWarn : "";
     if (warn) $("voice-mode-note").textContent += `\n${warn}`;
     this.view.autoGrow($("voice-caption"));
+    if (style) this.view.autoGrow($("voice-style"));
     this.renderVoiceButton();
   }
 
@@ -16390,7 +16672,7 @@ class MainViewVoice {
     if (this.voiceTab !== "voice" || !$("materials").open || (!force && this.voiceReachable && Date.now() - this.voiceCheckedAt < USER_SETTINGS.probeTimeoutMs * 4)) return;
     this.voiceCheckedAt = Date.now();
     $("voice-conn").textContent = USER_SETTINGS.voice.messages.checking;
-    const result = await this.voiceClient().check();
+    const result = IrodoriClient.versionCheck(this.view.store, await this.voiceClient().check());
     this.voiceReachable = !!result.health;
     $("voice-setup").hidden = result.state === "ok";
     this.renderVoiceAlert();
@@ -16405,9 +16687,12 @@ class MainViewVoice {
     const v = USER_SETTINGS.voice;
     const m = v.messages;
     const cfg = this.voiceConfig();
-    const text = $("voice-text").value.trim();
+    const v5 = IrodoriTags.isV5(cfg);
+    const max = v5 ? v.maxTextCharsV5 : v.maxTextChars;
+    // v5 は絵文字では話し方が変わらないので、近いタグに置き換えて送る
+    const text = v5 ? IrodoriTags.fromEmoji($("voice-text").value).trim() : $("voice-text").value.trim();
     if (!text) throw new UserError(m.needText);
-    if (text.length > v.maxTextChars) throw new UserError(m.tooLong.replace("{n}", v.maxTextChars));
+    if (text.length > max) throw new UserError(m.tooLong.replace("{n}", max));
     const number = (s) => (String(s ?? "").trim() === "" ? null : Number(s));
     const voice = { mode: cfg.mode };
     if (cfg.mode === "cassette") {
@@ -16419,7 +16704,8 @@ class MainViewVoice {
       voice.reference_audio_base64 = await Promise.all(this.voiceRefs.map(async (r) => ({ name: r.file.name, data: await IrodoriClient.fileToDataUrl(r.file) })));
     }
     return {
-      text, caption: cfg.caption.trim() || null, checkpoint: cfg.checkpoint, voice,
+      text, caption: cfg.caption.trim() || null, checkpoint: IrodoriTags.checkpointOf(cfg), voice,
+      ...(v5 && cfg.mode === "caption" ? { style_caption: String(cfg.styleCaption || "").trim() || null } : {}),
       seed: number(cfg.seed), num_steps: number(cfg.numSteps), duration_scale: Number(cfg.durationScale) || 1, length_check: !!cfg.lengthCheck,
     };
   }
@@ -16500,7 +16786,7 @@ class MainViewVoice {
     while (names.has(v.fileName.replace("{n}", String(n).padStart(2, "0")))) n++;
     const file = new File([r.blob], v.fileName.replace("{n}", String(n).padStart(2, "0")), { type: "audio/wav" });
     const item = await Materials.analyze(file, "audio");
-    const spoken = r.meta.text.replace(v.emojiPattern, "").replace(/\s+/g, " ").trim();
+    const spoken = IrodoriTags.plain(r.meta.text).replace(v.emojiPattern, "").replace(/\s+/g, " ").trim();
     Object.assign(item, { role: v.materialRole, memo: spoken ? v.materialMemo.replace("{text}", spoken) : "", voice: { ...r.meta } });
     this.view.materialItems.push(item);
     this.view.materialsChanged();
@@ -17013,6 +17299,17 @@ class SettingsView {
       this.fillVoice();
       setMsg($("voice-msg"), USER_SETTINGS.messages.autoSaved, "ok");
     });
+    this.on($("voice-folder-v5"), "change", () => {
+      IrodoriClient.save(this.store, { irodoriFolderV5: $("voice-folder-v5").value.trim() || USER_SETTINGS.voice.defaults.irodoriFolderV5 });
+      this.fillVoice();
+      setMsg($("voice-msg"), USER_SETTINGS.messages.autoSaved, "ok");
+    });
+    fillSelect($("voice-version-select"), USER_SETTINGS.voice.versions);
+    this.on($("voice-version-select"), "change", (e) => {
+      IrodoriClient.save(this.store, { version: e.target.value });
+      this.fillVoice();
+      setMsg($("voice-msg"), USER_SETTINGS.messages.autoSaved, "ok");
+    });
     this.on($("voice-unload"), "change", (e) => IrodoriClient.save(this.store, { unloadBeforeVideo: e.target.checked }));
     this.on($("voice-test"), "click", () => this.testVoice());
     this.on($("vid-params-reset"), "click", () => {
@@ -17092,13 +17389,15 @@ class SettingsView {
     const cfg = IrodoriClient.config(this.store);
     $("voice-url").value = cfg.bridgeUrl;
     $("voice-folder").value = cfg.irodoriFolder;
+    $("voice-folder-v5").value = cfg.irodoriFolderV5;
+    $("voice-version-select").value = IrodoriTags.isV5(cfg) ? "v5" : "v4";
     IrodoriClient.showFolder(this.store);
     $("voice-unload").checked = !!cfg.unloadBeforeVideo;
   }
 
   async testVoice() {
     setMsg($("voice-msg"), USER_SETTINGS.voice.messages.checking);
-    const result = await new IrodoriClient(IrodoriClient.config(this.store).bridgeUrl).check();
+    const result = IrodoriClient.versionCheck(this.store, await new IrodoriClient(IrodoriClient.config(this.store).bridgeUrl).check());
     setMsg($("voice-msg"), result.text, result.state === "ok" ? "ok" : "err");
   }
 
