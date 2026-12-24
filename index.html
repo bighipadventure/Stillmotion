@@ -20,8 +20,8 @@
 --accent: #1b1b1b;
 --accent-hover: #3a3a3a;
 --on-accent: #ffffff;
---primary: #0096fa;
---primary-hover: #0a84d6;
+--primary: #0077cc;
+--primary-hover: #0065ad;
 --on-primary: #ffffff;
 --accent-text: #1b1b1b;
 --accent-soft: #e2e2e2;
@@ -89,8 +89,8 @@ box-sizing: border-box;
 --control-hover: rgba(255, 255, 255, .16);
 --accent: #f1f1f1;
 --accent-hover: #ffffff;
---primary: #0096fa;
---primary-hover: #33aaff;
+--primary: #0077cc;
+--primary-hover: #0065ad;
 --on-primary: #ffffff;
 --on-accent: #111111;
 --accent-text: #f1f1f1;
@@ -1087,7 +1087,7 @@ font: inherit; font-size: 13px; cursor: pointer;
     <button class="pill" id="pill-sd" data-state="idle" hidden><span class="pill-label">画像AI</span><span class="pill-app">確認中</span></button>
     <button class="quiet" id="refresh-conn" title="起動中の文章AIを探し直し、文章AI・動画AI・画像AIの接続状態を最新にします（あとからAIを起動したときに押します）">更新</button>
   </div>
-  <button class="quiet" id="save-state" title="画像・素材・設定・ストーリー・プロンプトを1つの JSON ファイルに保存します。そのファイルを画面にドロップすると、この状態に戻せます">状態を保存</button>
+  <button class="quiet" id="save-state" title="画像・素材・設定・ストーリー・プロンプトを1つの JSON ファイルに保存します。そのファイルを画面にドロップすると、この状態に戻せます">作業を保存</button>
   <button class="quiet" id="open-flow">動画ができるまで</button>
   <button class="quiet" id="open-settings">設定</button>
   <label class="check help-toggle" title="オフにすると、左パネルの説明文をすべて隠します（使い慣れた人向け）"><input type="checkbox" id="help-toggle" checked> 説明</label>
@@ -1155,7 +1155,7 @@ font: inherit; font-size: 13px; cursor: pointer;
           <div class="dropzone" id="dropzone">
             <input type="file" id="file-input" accept="image/png,image/*,.json,application/json" aria-label="画像を選ぶ">
             <canvas id="frame-canvas" tabindex="0" aria-label="動画の最初のフレーム" hidden></canvas>
-            <span class="hint" id="drop-hint"><strong>画像をここにドロップ</strong>メタデータ入りのPNG（クリックでも選べます）。「状態を保存」で保存した JSON をドロップすると、そのときの状態に戻ります</span>
+            <span class="hint" id="drop-hint"><strong>画像をここにドロップ</strong>メタデータ入りのPNG（クリックでも選べます）。「作業を保存」で保存した JSON をドロップすると、そのときの状態に戻ります</span>
           </div>
           <div class="row" id="frame-actions" hidden>
             <button id="change-image">別の画像</button>
@@ -1299,7 +1299,7 @@ font: inherit; font-size: 13px; cursor: pointer;
       </div>
       <div class="run-row">
         <label class="count-field"><span class="sr-only">本数</span><select id="run-count" aria-label="本数"></select></label>
-        <button class="run big" id="run" title="ストーリーとプロンプトを作り直してから、動画を作ります">最初から実行</button>
+        <button class="run big" id="run" title="ストーリーとプロンプトを作り直してから、動画を作ります">最初から生成</button>
       </div>
       <p class="note" id="run-note">同じ画像・プロンプトで、選んだ本数を作ります。</p>
     </div>
@@ -1319,7 +1319,7 @@ font: inherit; font-size: 13px; cursor: pointer;
           <div class="progress" id="progress" role="progressbar" aria-label="全体の進み具合" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress-bar"></div></div>
           <span class="overall-pct" id="progress-pct">0%</span>
         </div>
-        <button class="danger" id="cancel" hidden>中止する</button>
+        <button class="danger" id="cancel" hidden>中止</button>
       </div>
       <div class="status-sub">
         <p id="run-status" role="status"></p>
@@ -1369,7 +1369,7 @@ font: inherit; font-size: 13px; cursor: pointer;
         </div>
       </div>
       <div class="panel-body">
-        <div class="busy-wrap"><textarea id="story" class="story-text" rows="4" aria-label="ストーリー（日本語）" placeholder="「最初から実行」を押すと、文章AIが画像を読み取って、どんな場面で、この後どう動くかを日本語で書きます。書き直して「このストーリーでプロンプトを作り直す」を押すと、それに合わせたプロンプトになります。"></textarea><div class="busy-mask" data-for="story" hidden><span class="busy-spin"></span><span class="busy-text"></span></div></div>
+        <div class="busy-wrap"><textarea id="story" class="story-text" rows="4" aria-label="ストーリー（日本語）" placeholder="「最初から生成」を押すと、文章AIが画像を読み取って、どんな場面で、この後どう動くかを日本語で書きます。書き直して「このストーリーでプロンプトを作り直す」を押すと、それに合わせたプロンプトになります。"></textarea><div class="busy-mask" data-for="story" hidden><span class="busy-spin"></span><span class="busy-text"></span></div></div>
       </div>
     </section>
 
@@ -1385,7 +1385,7 @@ font: inherit; font-size: 13px; cursor: pointer;
         </div>
       </div>
       <div class="panel-body">
-        <p class="note" id="long-empty">「最初から実行」を押すと、文章AIが全体のストーリーを区間に分けて、1区間ずつ順番に動画を作ります。前の区間の最後のフレームが、次の区間の最初のフレームになります。</p>
+        <p class="note" id="long-empty">「最初から生成」を押すと、文章AIが全体のストーリーを区間に分けて、1区間ずつ順番に動画を作ります。前の区間の最後のフレームが、次の区間の最初のフレームになります。</p>
         <div class="long-list" id="long-list"></div>
       </div>
     </section>
@@ -1406,7 +1406,7 @@ font: inherit; font-size: 13px; cursor: pointer;
         <div class="revise-row">
           <textarea id="instruction" class="autogrow" rows="1" placeholder="AIへの修正指示（例: 髪が風で大きくなびくように）　Ctrl+Enter で修正" aria-label="AIに修正してもらう指示"></textarea>
           <button id="revise">AIで修正</button>
-          <button class="primary" id="rerun-video">このプロンプトで動画を作り直す</button>
+          <button class="primary" id="rerun-video" title="プロンプトの欄で Ctrl+Enter を押しても始められます">このプロンプトで動画を作り直す</button>
         </div>
       </div>
     </section>
@@ -1421,7 +1421,7 @@ font: inherit; font-size: 13px; cursor: pointer;
       </div>
       <div class="panel-body">
         <p class="msg" id="gallery-msg" aria-live="polite" hidden></p>
-        <p class="note" id="gallery-empty">「最初から実行」を押すと、作った動画がここに古い順（左）から並びます。パネルを押すと下で確認できます。</p>
+        <p class="note" id="gallery-empty">「最初から生成」を押すと、作った動画がここに古い順（左）から並びます。パネルを押すと下で確認できます。</p>
         <div class="gallery" id="gallery" aria-label="作った動画"></div>
         <div class="screen" id="screen">
           <p class="empty" id="screen-empty">上のパネルを押すと、ここで確認できます。</p>
@@ -1687,7 +1687,7 @@ font: inherit; font-size: 13px; cursor: pointer;
     </section>
 
     <section class="pane" data-pane="flow" hidden>
-      <header class="pane-head"><h3>動画ができるまで</h3><p class="lead">「最初から実行」を押してから動画が表示されるまでに、裏側で起きていることを順番に並べました。色のついたラベルは「どこで処理されているか」です。どれもあなたのPCの中で行われ、外部のサーバーには送られません。</p></header>
+      <header class="pane-head"><h3>動画ができるまで</h3><p class="lead">「最初から生成」を押してから動画が表示されるまでに、裏側で起きていることを順番に並べました。色のついたラベルは「どこで処理されているか」です。どれもあなたのPCの中で行われ、外部のサーバーには送られません。</p></header>
       <ol class="timeline">
         <li>
           <div class="tl-head"><span class="where browser">ブラウザ</span><strong>画像を読み込む</strong></div>
@@ -1737,11 +1737,11 @@ font: inherit; font-size: 13px; cursor: pointer;
     <section class="pane" data-pane="help" hidden>
       <header class="pane-head"><h3>ツールの使い方</h3><p class="lead">Stillmotion でできることと、操作の流れをまとめました。</p></header>
       <section class="help-sec"><h4><span class="no">1</span>最初に接続する</h4><ul><li>「設定」→「はじめに」の手順で、ComfyUI に web-app-cors を入れ、文章AIのサーバーで CORS をオンにします。</li><li>右上の「文章AI」「動画AI」の点が緑になればつながっています。あとからAIを起動したときは「更新」を押します。</li><li>「設定」→「マシンスペック」で GPU と VRAM を読み取っておくと、このPCに重すぎる大きさや長さのときに警告が出ます。</li></ul></section>
-      <section class="help-sec"><h4><span class="no">2</span>1枚の画像から動画を作る</h4><ul><li>左の「作り方」で「画像から動画」を選び、「画像」に PNG をドロップします。Stable Diffusion で作った画像なら、埋め込まれたプロンプトやモデル名も読み取ります。</li><li>「動画の長さとサイズ」で縦横比・大きさ・合わせ方（切り抜く・ぼかし余白・黒い余白）を選びます。切り抜くときは、画像をドラッグして位置を変えられます。</li><li>「プロンプトの指定」でモードを選びます。I2VA は画像を最初のフレームに、L2VA は最後のフレームにします。FL2VA は最初と最後の画像のあいだをつなぎます。</li><li>左下の「最初から実行」を押すと、文章AIがストーリーとプロンプトを書き、ComfyUI が動画を作ります。本数を選ぶと、同じ画像とプロンプトで続けて作ります。</li></ul></section>
+      <section class="help-sec"><h4><span class="no">2</span>1枚の画像から動画を作る</h4><ul><li>左の「作り方」で「画像から動画」を選び、「画像」に PNG をドロップします。Stable Diffusion で作った画像なら、埋め込まれたプロンプトやモデル名も読み取ります。</li><li>「動画の長さとサイズ」で縦横比・大きさ・合わせ方（切り抜く・ぼかし余白・黒い余白）を選びます。切り抜くときは、画像をドラッグして位置を変えられます。</li><li>「プロンプトの指定」でモードを選びます。I2VA は画像を最初のフレームに、L2VA は最後のフレームにします。FL2VA は最初と最後の画像のあいだをつなぎます。</li><li>左下の「最初から生成」を押すと、文章AIがストーリーとプロンプトを書き、ComfyUI が動画を作ります。本数を選ぶと、同じ画像とプロンプトで続けて作ります。</li></ul></section>
       <section class="help-sec"><h4><span class="no">3</span>素材から動画を作る</h4><ul><li>「作り方」で「素材から動画」を選び、画像・動画・音声をまとめてドロップします。</li><li>素材の画面で、それぞれにタグ・使い方・メモを付けると、それらを参照した動画を作ります。</li><li>素材の順番（&lt;Picture 1&gt; などのタグの番号）は、素材の画面で各素材の左上の点々（取っ手）をドラッグして入れ替えます。</li></ul></section>
       <section class="help-sec"><h4><span class="no">4</span>長い動画を作る</h4><ul><li>「作り方」で「長い動画」を選び、全体の長さと区間の数を決めます。</li><li>文章AIが全体のストーリーを区間に分け、区間ごとに動画を作ります。区間の一覧で文を直したり、「区間を追加」「まだの区間を作る」で続きを作れます。</li><li>区間のつなぎ目の画像は、SD WebUI で作ることもできます。最後に「つないで1本にする」で1本の動画にします。</li></ul></section>
       <section class="help-sec"><h4><span class="no">5</span>ストーリーとプロンプトを直す</h4><ul><li>右の「ストーリー」を書き直して「このストーリーでプロンプトを作り直す」を押すと、それに合わせたプロンプトになります。</li><li>プロンプトの下の欄に直したい内容を書いて「AIで修正」（Ctrl+Enter）を押すと、文章AIが英語のプロンプトを書き直します。</li><li>「このプロンプトで動画を作り直す」で、同じ画像からもう一度作ります。「自然なループ」をオンにすると、終わりと始まりがつながるループ動画になります。その下の「音声（任意）」に BGM・効果音・セリフの音声を入れると、選んだ使い方（そのまま使う・声の参考・曲調の参考）でループに使います。</li></ul></section>
-      <section class="help-sec"><h4><span class="no">6</span>残す・共有する</h4><ul><li>動画の下の「動画を保存」「GIFで保存」「プロンプトを保存」で残します。</li><li>上の「状態を保存」で、画像・素材・設定・ストーリー・プロンプトを JSON に保存します。その JSON を画面にドロップすると、そのときの状態に戻ります。</li><li>上の進み具合バーの右下にある「Prompt Reel に投稿」で、下の一覧で選んでいる動画と生成情報を Prompt Reel の投稿画面に渡します。投稿画面には、タグ「Stillmotion」（Irodori-TTS で作ったセリフの音声を素材に使ったときは「Irodori TTS」も）が最初から付いています。</li></ul></section>
+      <section class="help-sec"><h4><span class="no">6</span>残す・共有する</h4><ul><li>動画の下の「動画を保存」「GIFで保存」「プロンプトを保存」で残します。</li><li>上の「作業を保存」で、画像・素材・設定・ストーリー・プロンプトを JSON に保存します。その JSON を画面にドロップすると、そのときの状態に戻ります。</li><li>上の進み具合バーの右下にある「Prompt Reel に投稿」で、下の一覧で選んでいる動画と生成情報を Prompt Reel の投稿画面に渡します。投稿画面には、タグ「Stillmotion」（Irodori-TTS で作ったセリフの音声を素材に使ったときは「Irodori TTS」も）が最初から付いています。</li></ul></section>
       <section class="help-sec"><h4><span class="no">7</span>画面を使いやすくする</h4><ul><li>上の「説明」をオフにすると、左パネルの説明文を隠します。</li><li>パネルの見出しを押すと、その中を畳んだり開いたりできます。畳んでいる間は、いまの値が見出しの横に出ます。</li><li>左パネルの上の « でパネルを畳み、作業エリアを広くできます。畳んだ細い帯の » で開きます。</li><li>「別ウィンドウ」で、左パネルだけを別のウィンドウに出せます（2画面で使うときなど）。中身はそのまま使え、ウィンドウを閉じるか「メイン画面に戻す」で元に戻ります。</li><li>左パネルの右端をドラッグすると幅を変えられます（ダブルクリックで元の幅）。</li></ul></section>
     </section>
 
@@ -1889,7 +1889,7 @@ font: inherit; font-size: 13px; cursor: pointer;
           <label class="field">メインメモリ（RAM・GB）<input type="number" id="spec-ram" min="4" max="1024" step="1" data-slider-max="256"></label>
           <label class="field">生成に使えない VRAM（画面表示など・GB）<input type="number" id="spec-reserve" min="0" max="64" step="0.5" data-slider-max="8"></label>
         </div>
-        <p class="note">GPU を一覧から選ぶと VRAM が自動で入ります。一覧にない GPU は「一覧にない（手で入力）」を選ぶか、VRAM の数字だけ直接入れても大丈夫です。VRAM とメインメモリは、Windows のタスクマネージャー →「パフォーマンス」の「GPU」（専用 GPU メモリ）と「メモリ」でも確かめられます。</p>
+        <p class="note">GPU を一覧から選ぶと VRAM が自動で入ります。一覧にない GPU は「未設定・一覧にない（手で入力）」を選ぶか、VRAM の数字だけ直接入れても大丈夫です。VRAM とメインメモリは、Windows のタスクマネージャー →「パフォーマンス」の「GPU」（専用 GPU メモリ）と「メモリ」でも確かめられます。</p>
         <p class="note" style="margin-bottom:0"><strong>生成に使えない VRAM とは:</strong> ComfyUI から自動で測ります。 パソコンは動画を作っていないときも、画面の表示やブラウザなどで VRAM を少し使っています。その分は動画の生成に使えないので、VRAM から差し引いて「使える VRAM」として計算します。タスクマネージャーの「専用 GPU メモリ」の、何も生成していないときの使用量が目安です（例: 1.1/12.0 GB なら 1）。自動で測ったときに文章AI（LM Studio など）がモデルを読み込んでいれば、その分も含まれます。動画を作るときはモデルを取り外す使い方なら、その分を引いた値（多くは 1）に直してください。</p>
       </div>
       <div class="card">
@@ -3502,7 +3502,7 @@ frames: "区間{k}の最初と最後のフレームを取り出しています�
 framesFailed: "区間{k}の動画からフレームを取り出せませんでした（このブラウザで再生できない形式の可能性があります）。",
 done: "区間をすべて作りました。続けて1本につなぎます…",
 needPrev: "区間{k}の前の区間（区間{p}）がまだできていないため、作れません。前の区間から作ってください。",
-needSegments: "まだ区間がありません。「最初から実行」を押すか、「区間を追加」で区間を作ってください。",
+needSegments: "まだ区間がありません。「最初から生成」を押すか、「区間を追加」で区間を作ってください。",
 needText: "区間{k}の内容が空です。区間の内容を書くか、「ストーリーを作り直す」を押してください。",
 nothing: "作る区間がありません（すべてできています）。作り直したい区間の「作り直す」スイッチをオンにしてください。",
 needAll: "まだできていない区間があります（区間{k}）。すべての区間を作ってからつないでください。",
@@ -4598,12 +4598,13 @@ diagLabel: "音声AI Irodori Bridge（使うときだけ）",
 },
 },
 machine: {
-defaults: { gpuMaker: "NVIDIA", gpuModel: "GeForce RTX 4070 SUPER", gpuName: "NVIDIA GeForce RTX 4070 SUPER", gpuGen: "ada", vram: 12, ram: 32, reserve: 1, autoDetect: true },
+defaults: { gpuMaker: "NVIDIA", gpuModel: "", gpuName: "", gpuGen: "other", vram: 12, ram: 32, reserve: 1, autoDetect: true },
 gens: [
 ["blackwell", "NVIDIA RTX 50 シリーズ（Blackwell）"], ["ada", "NVIDIA RTX 40 シリーズ（Ada）"], ["ampere", "NVIDIA RTX 30 シリーズ（Ampere）"],
 ["older", "NVIDIA RTX 20 / GTX 以前"], ["amd", "AMD Radeon"], ["intel", "Intel Arc"], ["other", "その他・わからない"],
 ],
 gpuMakers: [["NVIDIA", "NVIDIA"], ["AMD", "AMD"], ["Intel", "Intel"], ["other", "その他"]],
+gpuUnset: "GPU 未設定・{vram}GB で計算",
 gpuPrefix: { NVIDIA: "NVIDIA", AMD: "AMD", Intel: "Intel" },
 gpus: {
 NVIDIA: [
@@ -4928,8 +4929,8 @@ recheck: "もう一度確かめる",
 open: "ComfyUI を開く ↗",
 },
 messages: {
-notReady: "ループ動画の準備ができていません。左の「自然なループ」の案内に従って入れてから、もう一度実行してください。",
-unreachable: "ComfyUI に接続できないため、ループ動画を作れません。ComfyUI を起動してから、もう一度実行してください。",
+notReady: "ループ動画の準備ができていません。左の「自然なループ」の案内に従って入れてから、もう一度生成してください。",
+unreachable: "ComfyUI に接続できないため、ループ動画を作れません。ComfyUI を起動してから、もう一度生成してください。",
 },
 storyMode: "自然なループ動画。最後のフレームが最初のフレームにそのままつながるので、出来事の流れや一度きりの変化ではなく、くり返す動き（1回ごとに元の姿勢に戻る動作）が続いている状態を考える。動きの大きさは「動き」の指定に合わせる（控えめなら呼吸・揺れ・漂う動き、ふつうなら全身がはっきり動くリズミカルな動作、大げさならジャンプ・スクワット・腕立て伏せ・一回転・激しい揺れなどを全身で大きく）。くり返しの回数は、狙いたい構図・シチュエーションに書かれていればそれに従う。カメラは固定（自転車などで進むときは、一定の速さで並んで進む）。画像は最初のフレームではなく、見た目（人物・服・画風・場所）の参考。",
 promptRule: "Mode: seamless LOOP. This overrides the mode, scene change, camera, timeline and facial-expression time-order rules and the prompt structure given above. The video is generated as a perfect loop: its last frame flows straight back into its first, so there is no first or last frame. <Picture 1> is a reference for the subject, outfit, style and place only; never describe it as the opening frame, and refer to the subject through it (for example \"The girl from <Picture 1> ...\"). Describe a state that keeps going, not a sequence of events: one clear main action that repeats in full cycles, each cycle ending exactly in the pose it started from so the clip plays again without a visible joint, plus ambient secondary motion that never runs out. The size of the action follows the loop motion level below; never make the action smaller to make it loop - the loop comes from repeating whole cycles, not from small motion. If the user direction gives the number of repetitions, use exactly that number of full cycles. Write the movement as physics with weight and momentum, with secondary motion of hair, clothing and soft body parts, in the present tense and without timestamps. If the story contains one-way changes or one-off events, turn them into a repeating cycle or a continuous state. Never use timelines, timestamps, shot labels, cuts, or words such as then, begins, starts to, finally, gradually, transforms into, by the end; no one-way changes (appearing, entering, leaving, lights switching, growth, weather or time-of-day changes) and no one-off events (a hit, a fall, a spoken line, an action that happens only once). Keep the light, weather and time of day fixed. Faces stay alive and follow the action and the effort, returning to the same expression at the end of each cycle. Camera: begin the description with exactly \"Locked-off static camera, no pan, no zoom.\" and never move the camera. The only exception is travel (riding a bicycle, running or walking forward): then begin with the camera traveling alongside or behind the subject at a perfectly constant speed, keeping them centered and level, through scenery that repeats exactly at even intervals (identical posts, trees or bumps), with no turns, no change in speed and nothing appearing; the body motion of the subject (pedaling, bouncing, jolting) is the repeating action. No speech, singing or lyrics, even if speech is allowed above. overall_soundscape is a steady ambient bed of sound plus the sounds of the repeating action in rhythm with it, without one-off sounds. Output exactly this structure and nothing else (no title, no first line, no field name before the description): the visual description as 4-8 present-tense sentences ending with \"Continuous, smooth, unbroken motion throughout.\", one blank line, overall_soundscape: ..., one blank line, non_diegetic_music: ...",
@@ -4983,7 +4984,7 @@ nodes: [
 { classType: "SaveAnimatedWEBP", pack: "core" },
 ],
 guideStep: { text: "VNCCS を入れます。「Manager」→「Custom Nodes Manager」で「VNCCS」を検索し、「ComfyUI_VNCCS（Visual Novel Character Creation Suite）」を「Install」します（背景を抜く VNCCSChromaKey ノードに使います）。", pack: "vnccs" },
-missingKey: "背景切り抜きに使う VNCCSChromaKey ノードが ComfyUI にありません。ComfyUI Manager の「Custom Nodes Manager」で「VNCCS」（Visual Novel Character Creation Suite）を検索してインストールし、ComfyUI を再起動してから、もう一度実行してください。",
+missingKey: "背景切り抜きに使う VNCCSChromaKey ノードが ComfyUI にありません。ComfyUI Manager の「Custom Nodes Manager」で「VNCCS」（Visual Novel Character Creation Suite）を検索してインストールし、ComfyUI を再起動してから、もう一度生成してください。",
 noNodes: "背景切り抜きのワークフローに VNCCSChromaKey か SaveAnimatedWEBP のノードがありません。「詳しい設定」で「ワークフローの値に戻す」を押して元に戻してください。",
 promptRule: "Background cutout (chroma key): <Picture 1> shows the subject on a flat single-color background that is keyed out after generation. Keep that exact background color flat, clean and uniform in every frame until the very end. Never add anything new to the background: no objects, props, scenery, particles, shadows, reflections, light changes, gradients or vignettes. Keep the whole subject inside the frame. Keep the camera locked off: no pan, no zoom and no traveling shot (this overrides the travel exception above).",
 storyNote: "背景は単色のまま最後まで変えず、背景に新しい物・影・グラデーションを出さない。カメラは固定（移動しながらの撮影もしない）。",
@@ -4995,14 +4996,14 @@ modelFile: /\.(safetensors|sft|ckpt|pt|pth|bin|gguf|onnx)$/i,
 folderRules: [[/lora/i, "loras"], [/vae/i, "vae"], [/clip|text_?enc|t5|umt5|llm/i, "text_encoders"], [/unet|diffusion|transformer/i, "diffusion_models"],
 [/ckpt|checkpoint/i, "checkpoints"], [/upscale/i, "upscale_models"], [/control/i, "controlnet"]],
 title: "生成を止めました: ComfyUI に足りないものがあります",
-lead: "ワークフロー「{name}」に必要な次のものが、ComfyUI（{url}）に見つかりませんでした。ダウンロードして各フォルダに入れ、ComfyUI を再起動してから、もう一度実行してください。",
+lead: "ワークフロー「{name}」に必要な次のものが、ComfyUI（{url}）に見つかりませんでした。ダウンロードして各フォルダに入れ、ComfyUI を再起動してから、もう一度生成してください。",
 missingNode: "ノード「{name}」{pack}",
 missingModel: "モデル「{file}」→ 入れる場所: ComfyUI/models/{folder}",
 unknownFolder: "（ノード「{title}」の入力「{key}」が使うフォルダ）",
 steps: {
 nodes: "ノードを入れます。カスタムノードは ComfyUI の「Manager」→「Install Missing Custom Nodes」でインストールします（リンクがあるものは「Install via Git URL」に URL を貼っても入れられます。手動で入れるときは ComfyUI/custom_nodes に置きます）。Manager に出てこないノードは ComfyUI 本体の標準ノードなので、ComfyUI を最新に更新します。",
 models: "モデルファイルをダウンロードして、ComfyUI/models の中の、上に書いたフォルダ（diffusion_models・loras・vae・text_encoders など）に入れます。Stability Matrix を使っている場合は、Data/Models の中の同じ種類のフォルダに入れます。",
-restart: "ComfyUI を再起動してから、下の「もう一度確かめる」か、もう一度実行を押します。",
+restart: "ComfyUI を再起動してから、下の「もう一度確かめる」か、もう一度生成を押します。",
 },
 recheck: "もう一度確かめる",
 copy: "一覧をコピー",
@@ -5010,12 +5011,18 @@ copied: "足りないものの一覧をコピーしました。",
 open: "ComfyUI を開く ↗",
 checking: "ComfyUI に必要なノードとモデルがあるか確かめています…",
 ready: "準備OK: このワークフローに必要なノードとモデルが ComfyUI に見つかりました。",
-stopped: "ComfyUI に足りないノードやモデルがあるため、生成を始める前に止めました。表示した案内に従って入れてから、もう一度実行してください。",
-unreachable: "ComfyUI（{url}）に接続できないため、生成を始めませんでした。ComfyUI を起動してから、もう一度実行してください。",
+stopped: "ComfyUI に足りないノードやモデルがあるため、生成を始める前に止めました。表示した案内に従って入れてから、もう一度生成してください。",
+unreachable: "ComfyUI（{url}）に接続できないため、生成を始めませんでした。ComfyUI を起動してから、もう一度生成してください。",
 },
 customModelValue: "__custom__",
 metadataFormat: "stillmotion-metadata",
 metadataVersion: 1,
+removedJobs: {
+undoLimit: 5,
+removed: "動画 #{n} を一覧から外しました。",
+restored: "動画 #{n} を元に戻しました。",
+undo: "#{n} を元に戻す",
+},
 outputTrash: {
 db: "stillmotion-output-trash", store: "handles", key: "output", pickerId: "stillmotion-output", folder: "_trash", bases: [[], ["output"]], action: "backup",
 messages: {
@@ -5669,7 +5676,7 @@ memoryOffloadJob: "動画モデルのうち {gb}GB が VRAM に入りきらず�
 memoryOffloadTip: "生成の前に文章AIのモデルを取り外す、GPU を使うほかのアプリや2つ目の ComfyUI を閉じる、より小さい量子化（Q3 など）のモデルにする、のどれかで速くなります。",
 llmNeedNameUrl: "「名前」と「サーバーURL」を入れると自動で保存されます。",
 videoNeedName: "「名前」を入れると自動で保存されます。",
-needPrompt: "英語プロンプトが空です。先に「最初から実行」してください。",
+needPrompt: "英語プロンプトが空です。先に「最初から生成」してください。",
 needInstruction: "修正の指示を入力してください（例: もっと動きを大きく）。",
 needJa: "日本語欄が空です。",
 needLlm: "文章AIの設定がまだです。「設定」→「文章AI」で設定してください。",
@@ -5755,7 +5762,7 @@ shareOtherOrigin: "Prompt Reel への投稿は、Stillmotion を Prompt Reel と
 sharePopupBlocked: "新しいタブを開けませんでした。ブラウザのポップアップのブロックを解除してから、もう一度押してください。",
 shareFailed: "Prompt Reel に渡せませんでした: ",
 shareOpening: "Prompt Reel を開いています…",
-importReceived: "Stillframe から画像を受け取りました。「画像から動画」に入れてあるので、そのまま「最初から実行」を押せば動画を作れます。",
+importReceived: "Stillframe から画像を受け取りました。「画像から動画」に入れてあるので、そのまま「最初から生成」を押せば動画を作れます。",
 importMissing: "Stillframe から受け取る画像が見つかりませんでした。もう一度 Stillframe の「Stillmotion で動画に」を押してください。",
 jobRestored: "動画 #{n} を作ったときのプロンプトと設定に戻しました。",
 llmRetry: "文章AI{reason}。ComfyUI のGPUメモリを空けて、もう一度頼んでいます（{n}/{max} 回目）…",
@@ -5771,14 +5778,14 @@ stateVideos: "作った動画を ComfyUI の保存先から読み直していま
 stateVideosDone: "保存した状態に戻しました。作った動画を {n} 本読み直しました。",
 stateVideosMissing: "（{n} 本は ComfyUI の保存先に見つからなかったため、飛ばしました）",
 stateLoaded: "保存した状態（{date}）に戻しました。",
-stateInvalid: "Stillmotion の「状態を保存」で保存したファイルではないため、読み込めません。",
+stateInvalid: "Stillmotion の「作業を保存」で保存したファイルではないため、読み込めません。",
 stateBusy: "ストーリーやプロンプトを作っている間は、状態を読み込めません。",
 stateFailed: "状態を読み込めません: ",
-stateSaveFailed: "状態を保存できません: ",
+stateSaveFailed: "作業を保存できません: ",
 stateSkipped: "（元のファイルが見つからないため、入れられなかったもの: {names}。入れ直してから保存し直してください）",
 stateNoVideo: "ワークフロー「{name}」がこのブラウザにないため、いまのワークフローのままにしました。",
 stateNoLlm: "文章AI「{name}」がこのブラウザにないため、いまの文章AIのままにしました。",
-stateDropHere: "画像は左の枠に、素材は素材の枠にドロップしてください（「状態を保存」の JSON は画面のどこにドロップしても読み込めます）。",
+stateDropHere: "画像は左の枠に、素材は素材の枠にドロップしてください（「作業を保存」の JSON は画面のどこにドロップしても読み込めます）。",
 screenEmpty: "上のパネルを押すと、ここで確認できます。",
 restoreBusy: "プロンプトを作っている間は、設定を戻せません（プレビューだけ切り替えました）。",
 jobFailed: "動画 #{n} は作れませんでした: {err}",
@@ -5806,7 +5813,10 @@ return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours
 };
 class UserError extends Error {}
 class AppDialog {
-static labels = { ok: "OK", cancel: "キャンセル" };
+static labels = {
+ok: "OK", cancel: "キャンセル", remove: "削除する", discard: "破棄する", replace: "置き換える", reset: "初期値に戻す",
+clear: "外す", redo: "作り直す", start: "新しく始める", load: "読み込む", set: "設定する", add: "追加で作る", download: "ダウンロードする",
+};
 static alert(message, opts = {}) {
 return AppDialog.open({ kind: "alert", message, ...opts }).then(() => undefined);
 }
@@ -8805,7 +8815,8 @@ return Math.max(this.baseBudget, this.proof?.load || 0);
 }
 get gpuLabel() {
 const name = String(this.m.gpuModel || this.m.gpuName || "").replace(/^(NVIDIA|AMD|Intel)\s+/i, "").replace(/^(GeForce|Radeon)\s+/i, "").replace(/\s*\d+GB$/i, "").trim();
-return `${name || "GPU"}・${Number(this.m.vram) || "?"}GB`;
+if (!name) return USER_SETTINGS.machine.gpuUnset.replace("{vram}", Number(this.m.vram) || "?");
+return `${name}・${Number(this.m.vram) || "?"}GB`;
 }
 static fromStats(stats) {
 const dev = (stats.devices || [])[0] || {};
@@ -9549,6 +9560,8 @@ this.drag = null;
 this.previewUrl = null;
 this.running = null;
 this.jobs = [];
+this.removedJobs = [];
+this.trashing = Promise.resolve();
 this.currentRun = null;
 this.jobSeq = 0;
 this.selectedJob = null;
@@ -9622,6 +9635,7 @@ for (const job of this.jobs) {
 job.controller.abort();
 if (job.url) URL.revokeObjectURL(job.url);
 }
+for (const { job } of this.removedJobs) if (job.url) URL.revokeObjectURL(job.url);
 if (this.last) URL.revokeObjectURL(this.last.url);
 }
 bind() {
@@ -9739,6 +9753,9 @@ this.on($("to-en"), "click", () => this.translate("en"));
 this.on($("revise"), "click", () => this.revise($("instruction").value));
 this.on($("instruction"), "keydown", (e) => {
 if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); this.revise($("instruction").value); }
+});
+this.on($("prompt-en"), "keydown", (e) => {
+if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); $("rerun-video").click(); }
 });
 PanelWindow.queryAll("textarea.autogrow").forEach((ta) => this.on(ta, "input", () => this.autoGrow(ta)));
 this.on(window, "resize", PanelWindow.mirrorWindow("resize", () => this.autoGrowAll()));
@@ -9867,7 +9884,7 @@ this.listeners.signal.addEventListener("abort", () => observer.disconnect());
 }
 updateRunLabels() {
 const n = this.store.ui.runCount;
-$("run").textContent = n > 1 ? `最初から実行（${n}本）` : "最初から実行";
+$("run").textContent = n > 1 ? `最初から生成（${n}本）` : "最初から生成";
 $("rerun-video").textContent = n > 1 ? `このプロンプトで動画を作り直す（${n}本）` : "このプロンプトで動画を作り直す";
 }
 updateSkillNote() {
@@ -10314,7 +10331,7 @@ this.view.showMeta(meta);
 this.view.setStep("image", "done", meta.format === "none" ? "メタデータなし" : `${meta.width}×${meta.height}`);
 this.view.setStep("prompt", "idle", "");
 this.view.renderJobs();
-this.view.status(meta.format === "none" ? USER_SETTINGS.messages.noMetadata : "画像を読み込みました。「最初から実行」を押してください。");
+this.view.status(meta.format === "none" ? USER_SETTINGS.messages.noMetadata : "画像を読み込みました。「最初から生成」を押してください。");
 } catch (err) {
 this.view.setStep("image", "error", "");
 this.view.status(`画像を読み込めません: ${err.message}`, true);
@@ -11322,7 +11339,7 @@ this.view.applyLongPromptView(long);
 $("story-title").textContent = long ? "全体のストーリー" : "ストーリー";
 $("story-to-prompt").textContent = long ? "このストーリーで区間を分け直す" : "このストーリーでプロンプトを作り直す";
 this.storyPlaceholder ??= $("story").placeholder;
-$("story").placeholder = long ? "「最初から実行」を押すと、文章AIが画像を読み取って全体のストーリーを考え、区間ごとの内容に分けます。書き直して「このストーリーで区間を分け直す」を押すと、それに合わせて区間の内容を書き直します。" : this.storyPlaceholder;
+$("story").placeholder = long ? "「最初から生成」を押すと、文章AIが画像を読み取って全体のストーリーを考え、区間ごとの内容に分けます。書き直して「このストーリーで区間を分け直す」を押すと、それに合わせて区間の内容を書き直します。" : this.storyPlaceholder;
 $("seconds-caption").textContent = long ? "1区間の長さ" : "長さ";
 if (long) $("long-len-slot").append($("seconds-field"));
 else $("seconds-slot").append($("seconds-field"));
@@ -11371,7 +11388,7 @@ container: list, item: ".mat-card", handle: ".drag-grip", id: (card) => card.dat
 }));
 this.view.on(dlg, "click", (e) => { if (e.target === dlg) dlg.close(); });
 this.view.on($("mat-clear"), "click", async () => {
-if (this.view.materialItems.length && await AppDialog.confirm(USER_SETTINGS.messages.materialsClearConfirm, { danger: true })) this.setMaterials([]);
+if (this.view.materialItems.length && await AppDialog.confirm(USER_SETTINGS.messages.materialsClearConfirm, { okText: AppDialog.labels.clear, danger: true })) this.setMaterials([]);
 });
 PanelWindow.queryAll("#flow-mode button").forEach((b) => this.view.on(b, "click", () => this.setFlow(b.dataset.flow)));
 Materials.load().then((items) => {
@@ -12853,6 +12870,20 @@ this.key = ResumeWork.newKey();
 }).catch((e) => this.log(e));
 return this.queue;
 }
+async keep() {
+await this.ready;
+if (!this.on || !this.dbh || !(await this.changed())) return false;
+return (await this.save()) && this.records.some((r) => r.key === this.key);
+}
+next() {
+this.queue = this.queue.then(async () => {
+this.base = await this.signature();
+this.last = null;
+this.key = ResumeWork.newKey();
+this.showBar();
+}).catch((e) => this.log(e));
+return this.queue;
+}
 forget(key = null) {
 this.queue = this.queue.then(async () => {
 if (this.dbh) await this.commit(key ? this.records.filter((r) => r.key !== key) : []);
@@ -13037,7 +13068,7 @@ const videos = dropped.filter((g) => g.job).length;
 if (videos) words.push(m.lostVideos.replace("{n}", videos));
 const keys = segs.slice(L + 1).filter((g) => g.key).length + (oldFinal?.key ? 1 : 0);
 if (keys) words.push(m.lostKeys.replace("{n}", keys));
-if (words.length && !(await AppDialog.confirm(m.shrinkConfirm.replace("{range}", L + 1 === n ? `区間${n}` : `区間${L + 1}〜${n}`).replace("{what}", words.join("・")), { danger: true }))) {
+if (words.length && !(await AppDialog.confirm(m.shrinkConfirm.replace("{range}", L + 1 === n ? `区間${n}` : `区間${L + 1}〜${n}`).replace("{what}", words.join("・")), { okText: AppDialog.labels.clear, danger: true }))) {
 this.fillLongControls();
 return;
 }
@@ -13134,7 +13165,7 @@ const state = el("span", "long-state");
 const del = el("button", "long-del", "消す");
 del.type = "button";
 this.view.on(del, "click", async () => {
-if (!(await AppDialog.confirm(m.removeConfirm.replace("{k}", i + 1), { danger: true }))) return;
+if (!(await AppDialog.confirm(m.removeConfirm.replace("{k}", i + 1), { okText: AppDialog.labels.remove, danger: true }))) return;
 if (this.view.longSegs.length <= 1) return;
 this.view.longSegs.splice(i, 1);
 this.syncLongControls();
@@ -13161,7 +13192,7 @@ return wrap;
 };
 const ask = field("指示", "この区間で作りたい内容の指示（任意）", seg.instruction, "任意　例: ここで振り返って手を振る／カメラがゆっくり寄る",
 (v) => { seg.instruction = v; });
-const text = field("内容", "この区間で起きること。文章AIが書きます。直してもかまいません", seg.text, "この区間で起きること（「最初から実行」などで文章AIが書きます）",
+const text = field("内容", "この区間で起きること。文章AIが書きます。直してもかまいません", seg.text, "この区間で起きること（「最初から生成」などで文章AIが書きます）",
 (v) => { seg.text = v; });
 const details = el("details");
 const summary = el("summary", "", "プロンプト（英語）");
@@ -14523,7 +14554,7 @@ let state;
 try { state = files ? file : JSON.parse(await file.text()); } catch { state = null; }
 if (state?.format !== USER_SETTINGS.state.format || !state.settings?.ui) { if (files) throw new Error(m.stateInvalid); this.view.status(m.stateInvalid, true); return; }
 if (!files && await this.view.resume.changed()) {
-if (!(await AppDialog.confirm(m.stateDiscard, { danger: true }))) return;
+if (!(await AppDialog.confirm(m.stateDiscard, { okText: AppDialog.labels.load, danger: true }))) return;
 if (this.view.running) { this.view.status(m.stateBusy, true); return; }
 }
 this.view.status(m.stateLoading);
@@ -14844,21 +14875,63 @@ if (job.comfy && job.promptId) await job.comfy.cancel(job.promptId);
 }
 removeJob(job) {
 if (this.isPending(job)) return;
-if (job.state === "done") this.trashOutput(job.comfyFile);
-if (job.url) URL.revokeObjectURL(job.url);
+if (job.state === "done") this.holdRemoved(job);
+else if (job.url) URL.revokeObjectURL(job.url);
 for (const g of this.view.longSegs || []) if (g.job === job) Object.assign(g, { job: null, first: null, last: null });
 for (const g of this.view.longSegs || []) if (g.pendingJob === job) g.pendingJob = null;
 this.view.jobs = this.view.jobs.filter((j) => j !== job);
 if (this.view.selectedJob === job) this.selectJob(null);
 else this.renderJobs();
 }
-trashOutput(file) {
-if (!file || !this.view.trash) return;
-this.view.trash.discard(OutputTrash.fileOf(file)).then((r) => { if (r) this.galleryMessage(r); });
+holdRemoved(job) {
+const M = USER_SETTINGS.removedJobs;
+const held = {
+job, at: this.view.jobs.indexOf(job), selected: this.view.selectedJob === job,
+segs: (this.view.longSegs || []).filter((g) => g.job === job).map((g) => ({ g, first: g.first, last: g.last })),
+moved: null,
+};
+this.view.removedJobs.push(held);
+while (this.view.removedJobs.length > M.undoLimit) {
+const old = this.view.removedJobs.shift();
+if (old.job.url) URL.revokeObjectURL(old.job.url);
+}
+this.galleryMessage({ text: M.removed.replace("{n}", job.id) });
+this.trashFile(async () => {
+held.moved = await this.view.trash?.discard(OutputTrash.fileOf(job.comfyFile));
+return held.moved;
+});
+}
+undoRemoveJob() {
+const held = this.view.removedJobs.pop();
+if (!held) return;
+const { job } = held;
+this.view.jobs.splice(Math.min(held.at, this.view.jobs.length), 0, job);
+for (const { g, first, last } of held.segs) if ((this.view.longSegs || []).includes(g) && !g.job && !g.pendingJob) Object.assign(g, { job, first, last });
+if (held.selected && !this.view.selectedJob) this.selectJob(job);
+else this.renderJobs();
+this.galleryMessage({ text: USER_SETTINGS.removedJobs.restored.replace("{n}", job.id), kind: "ok" });
+this.trashFile(async () => {
+const r = await held.moved?.restore?.();
+if (r?.filename) job.comfyFile = { ...job.comfyFile, filename: r.filename };
+return r?.text ? r : null;
+});
+}
+trashFile(work) {
+this.view.trashing = this.view.trashing.then(work).then((r) => { if (r) this.galleryMessage(r); })
+.catch((e) => { console.debug('[Stillmotion] MainViewState.js: 無視したエラー', e); });
 }
 galleryMessage({ text, kind, action }) {
 const el = $("gallery-msg");
 const kids = [document.createTextNode(text)];
+const last = this.view.removedJobs.at(-1);
+if (last) {
+const undo = document.createElement("button");
+undo.type = "button";
+undo.id = "gallery-undo";
+undo.textContent = USER_SETTINGS.removedJobs.undo.replace("{n}", last.job.id);
+undo.addEventListener("click", () => this.undoRemoveJob());
+kids.push(undo);
+}
 if (action) {
 const b = document.createElement("button");
 b.type = "button";
@@ -14992,12 +15065,13 @@ this.cards ??= new Map();
 for (const [job, card] of this.cards) {
 if (!this.view.jobs.includes(job)) { card.remove(); this.cards.delete(job); }
 }
-for (const job of this.view.jobs) {
+for (const [i, job] of this.view.jobs.entries()) {
 let card = this.cards.get(job);
 if (!card) {
 card = this.createCard(job);
 this.cards.set(job, card);
-gallery.append(card);
+const next = this.view.jobs.slice(i + 1).map((j) => this.cards.get(j)).find(Boolean);
+if (next) next.before(card); else gallery.append(card);
 }
 this.updateCard(job, card);
 }
@@ -16327,7 +16401,7 @@ this.on($("export-settings"), "click", () => downloadBlob(new Blob([JSON.stringi
 { type: "application/json" }), `${USER_SETTINGS.fileNamePrefix}settings_${timestamp()}.json`));
 this.on($("import-settings"), "change", (e) => e.target.files[0] && this.importSettings(e.target.files[0]));
 this.on($("reset-settings"), "click", async () => {
-if (!(await AppDialog.confirm(USER_SETTINGS.messages.resetConfirm, { danger: true }))) return;
+if (!(await AppDialog.confirm(USER_SETTINGS.messages.resetConfirm, { okText: AppDialog.labels.reset, danger: true }))) return;
 $("reset-settings").disabled = true;
 setMsg($("backup-msg"), USER_SETTINGS.messages.clearing);
 await this.onClearAll();
@@ -16437,7 +16511,7 @@ const select = $("spec-model");
 const series = USER_SETTINGS.machine.gpus[maker] || [];
 const custom = document.createElement("option");
 custom.value = "";
-custom.textContent = "一覧にない（手で入力）";
+custom.textContent = "未設定・一覧にない（手で入力）";
 select.replaceChildren(custom, ...series.map(([label, list]) => {
 const group = document.createElement("optgroup");
 group.label = label;
